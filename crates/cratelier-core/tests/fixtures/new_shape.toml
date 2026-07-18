@@ -1,0 +1,20 @@
+format_version = 1
+language = "rust"
+name = "cli"
+template_version = "0.1.0"
+extends = "rust/base@0.1.0"
+
+[variables.project_name]
+type = "kebab-case"
+required = true
+
+[verification]
+required_files = [
+  "Cargo.toml",
+  "README.md",
+]
+
+[script]
+entrypoint = "profile.rhai"
+network = false
+exec = false
