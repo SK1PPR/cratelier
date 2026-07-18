@@ -1,19 +1,11 @@
-//! Profile model and generation engine.
+//! Profile model and generation engine. No direct filesystem or network
+//! I/O — see `docs/ROADMAP.md`'s "Crate boundaries" section.
 //!
-//! No direct filesystem or network I/O belongs in this crate — see
-//! `docs/ROADMAP.md`'s "Crate boundaries" section for the split against
-//! `cratelier-source` (template fetching) and `cratelier-cli` (terminal
-//! I/O).
+//! - [`project`]: `profile.toml` schema, parsing, and variable validation
+//!   — implemented
 //!
-//! Modules:
-//! - [`project`]: `profile.toml` schema and parsing — implemented
-//!   (format_version, variables, extends, script, verification)
-//!
-//! Planned, not yet started (see `docs/adr/0001-scripted-profiles.md`):
-//! - `engine`: Rhai `Engine` setup, host function registration, hook
-//!   dispatch, `extends`/`call_parent` resolution
-//! - `fs`: `OutputSink` trait — generation writes go through this, not the
-//!   real filesystem directly
-//! - `vars`: project name validation and computed variables
+//! Planned (see `docs/adr/0001-scripted-profiles.md`):
+//! - `engine`: Rhai `Engine`, host functions, hook dispatch, `extends`/`call_parent`
+//! - `fs`: `OutputSink` trait for generation writes
 
 pub mod project;

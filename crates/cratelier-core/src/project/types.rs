@@ -1,65 +1,41 @@
 use crate::project::ValidationError;
 
-/// Supported variable validation kinds — the `type` a variable declares in
-/// `profile.toml`, e.g. `type = "kebab-case"`. This is a validation rule
-/// applied to string input, not a Rust value-type discriminant; new
-/// variants should be named after the validation they perform, not after
-/// a Rust type.
-///
-/// Internally tagged on the `type` key (see [`crate::project::VariableSpec::kind`]'s
-/// `#[serde(flatten)]`) rather than externally tagged, so that
-/// data-carrying variants like [`FieldType::Choice`] can declare
-/// additional sibling keys (e.g. `one_of`) in the same `[variables.*]`
-/// table instead of needing a nested shape. Unit variants like
-/// [`FieldType::KebabCase`] are unaffected and still written as a bare
-/// `type = "kebab-case"` string.
+/// A variable's validation rule — the `type` key in `profile.toml`, e.g.
+/// `type = "kebab-case"`. Internally tagged so data-carrying variants like
+/// [`FieldType::Choice`] can add sibling keys (e.g. `one_of`) in the same
+/// table.
 #[derive(Debug, serde::Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum FieldType {
-    /// Value must be a non-empty, lowercase, hyphen-separated string with
-    /// no leading/trailing hyphen (e.g. `"my-crate"`).
+    /// Lowercase, hyphen-separated, e.g. `"my-crate"`.
     KebabCase,
 
-    /// Value must be a non-empty, lowercase, underscore-separated string
-    /// with no leading/trailing underscore (e.g. `"my_module"`).
+    /// Lowercase, underscore-separated, e.g. `"my_module"`.
     SnakeCase,
 
-    /// Value must be a non-empty, uppercase, underscore-separated string
-    /// with no leading/trailing underscore (e.g. `"MY_CONST"`).
+    /// Uppercase, underscore-separated, e.g. `"MY_CONST"`.
     ScreamingSnakeCase,
 
-    /// Value must be non-empty, start with an uppercase ASCII letter, and
-    /// contain only ASCII alphanumeric characters — no hyphens,
-    /// underscores, or spaces (e.g. `"MyType"`). Does not verify that each
-    /// internal word boundary is itself capitalized; that can't be checked
-    /// from the string alone.
+    /// Starts uppercase, alphanumeric only, e.g. `"MyType"`.
     PascalCase,
 
-    /// Value must parse as a valid semantic version (e.g. `"1.2.3"`).
+    /// A valid semantic version, e.g. `"1.2.3"`.
     Semver,
 
-    /// Value must be a safe relative path — no parent-directory traversal
-    /// (`..`) and no absolute paths.
+    /// A relative path with no `..` traversal.
     Path,
 
-    /// Value must be exactly one of a closed set of allowed strings.
-    /// Example:
+    /// One of a closed set of allowed strings:
     ///
     /// ```toml
     /// [variables.edition]
     /// type = "choice"
     /// one_of = ["2018", "2021", "2024"]
     /// ```
-    Choice {
-        /// The allowed values for this variable.
-        one_of: Vec<String>,
-    },
+    Choice { one_of: Vec<String> },
 }
 
-/// Validate `value` against `kind`, attributing any failure to
-/// `variable_name` — the low-level `validate_*` helpers below only know
-/// about the value, not which named variable it came from, so the name is
-/// attached here at the one place that has it.
+/// Validate `value` against `kind`, attributing failure to `variable_name`.
 pub fn validate(variable_name: &str, kind: &FieldType, value: &str) -> Result<(), ValidationError> {
     let result = match kind {
         FieldType::KebabCase => validate_kebab_case(value),
