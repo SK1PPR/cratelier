@@ -6,10 +6,16 @@ mod verification_spec;
 
 use std::collections::BTreeMap;
 
-use language::Language;
-use types::FieldType;
-
-use crate::project::{script_spec::ScriptSpec, variable_spec::VariableSpec, verification_spec::VerificationSpec};
+// Re-exported (not just `use`d): these types appear as fields on the
+// public `Profile`/`VariableSpec` structs below, so they must be
+// name-reachable from outside this crate — a private `use` compiles
+// until an external caller actually tries to name the type, e.g. to
+// match on a `FieldType` variant.
+pub use language::Language;
+pub use script_spec::ScriptSpec;
+pub use types::FieldType;
+pub use variable_spec::VariableSpec;
+pub use verification_spec::VerificationSpec;
 
 /// The parsed, in-memory representation of a `profile.toml` file.
 ///

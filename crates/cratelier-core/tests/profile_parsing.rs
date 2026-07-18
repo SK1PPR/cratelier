@@ -1,16 +1,38 @@
 use cratelier_core::project;
 
 #[test]
-fn old_shape_profile_parses_with_no_extends_or_script() {
-    let raw = include_str!("fixtures/old_shape.toml");
-    let profile = project::parse(raw).expect("old-shape profile.toml should parse");
+fn minimal_profile_parses_with_no_variables_extends_or_script() {
+    let raw = include_str!("fixtures/minimal.toml");
+    let profile = project::parse(raw).expect("minimal profile.toml should parse");
 
     assert_eq!(profile.format_version, 1);
-    assert_eq!(profile.name, "public-lib");
+    assert_eq!(profile.name, "minimal");
     assert_eq!(profile.template_version, semver::Version::new(0, 1, 0));
     assert!(profile.extends.is_none());
     assert!(profile.script.is_none());
-    assert_eq!(profile.verification.required_files.len(), 10);
+    assert!(profile.variables.is_empty());
+    assert!(profile.verification.required_files.is_empty());
+}
+
+#[test]
+fn all_variable_kinds_profile_parses_every_field_type() {
+    let raw = include_str!("fixtures/all_variable_kinds.toml");
+    let profile = project::parse(raw).expect("all-variable-kinds profile.toml should parse");
+
+    assert!(matches!(profile.variables["project_name"].kind, project::FieldType::KebabCase));
+    assert!(profile.variables["project_name"].required);
+
+    assert!(matches!(profile.variables["msrv"].kind, project::FieldType::Semver));
+
+    assert!(matches!(profile.variables["output_dir"].kind, project::FieldType::Path));
+    assert!(!profile.variables["output_dir"].required, "required should default to false");
+
+    match &profile.variables["edition"].kind {
+        project::FieldType::Choice { one_of } => {
+            assert_eq!(one_of, &["2018".to_string(), "2021".to_string(), "2024".to_string()]);
+        }
+        other => panic!("expected Choice variant for edition, got {other:?}"),
+    }
 }
 
 #[test]

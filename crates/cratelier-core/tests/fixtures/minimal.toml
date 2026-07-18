@@ -1,0 +1,6 @@
+format_version = 1
+language = "rust"
+name = "minimal"
+template_version = "0.1.0"
+
+[verification]

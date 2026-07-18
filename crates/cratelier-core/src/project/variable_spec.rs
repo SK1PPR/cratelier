@@ -5,9 +5,11 @@ use crate::project::FieldType;
 #[derive(Debug, serde::Deserialize)]
 pub struct VariableSpec {
     /// Validation rule applied to the value supplied for this variable.
-    /// Read from the `type` key in TOML (renamed here since `type` is a
-    /// reserved word in Rust).
-    #[serde(rename = "type")]
+    /// Flattened rather than renamed: [`FieldType`] is internally tagged
+    /// on its own `type` key, so any additional keys a variant needs
+    /// (e.g. [`FieldType::Choice`]'s `one_of`) are read as siblings of
+    /// `type` in the same `[variables.*]` table, not nested under it.
+    #[serde(flatten)]
     pub kind: FieldType,
 
     /// Whether a value must be supplied for this variable at all.

@@ -1,0 +1,23 @@
+format_version = 1
+language = "rust"
+name = "kitchen-sink"
+template_version = "0.1.0"
+
+[variables.project_name]
+type = "kebab-case"
+required = true
+
+[variables.msrv]
+type = "semver"
+required = true
+
+[variables.output_dir]
+type = "path"
+
+[variables.edition]
+type = "choice"
+one_of = ["2018", "2021", "2024"]
+required = true
+
+[verification]
+required_files = ["Cargo.toml"]
