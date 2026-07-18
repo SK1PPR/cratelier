@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 // match on a `FieldType` variant.
 pub use language::Language;
 pub use script_spec::ScriptSpec;
-pub use types::FieldType;
+pub use types::{FieldType, validate};
 pub use variable_spec::VariableSpec;
 pub use verification_spec::VerificationSpec;
 
@@ -74,12 +74,30 @@ pub struct Profile {
 #[derive(Debug)]
 pub enum ParseError {
     Toml(toml::de::Error),
+    InvalidVariable(ValidationError),
+}
+
+#[derive(Debug)]
+pub struct ValidationError {
+    pub variable_name: String,
+    pub error_message: String,
+}
+
+impl std::fmt::Display for ValidationError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "variable : {}, error: {}",
+            self.variable_name, self.error_message
+        )
+    }
 }
 
 impl std::fmt::Display for ParseError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ParseError::Toml(e) => write!(f, "invalid profile.toml: {e}"),
+            ParseError::InvalidVariable(e) => write!(f, "invalid variable: {e}"),
         }
     }
 }
