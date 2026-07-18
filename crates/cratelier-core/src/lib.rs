@@ -9,3 +9,4 @@
 //! - `fs`: `OutputSink` trait for generation writes
 
 pub mod project;
+pub mod engine;
