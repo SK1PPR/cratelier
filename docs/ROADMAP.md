@@ -115,17 +115,25 @@ Rhai involved yet.
 
 ---
 
-## Phase 2 — variable validation
+## Phase 2 — variable validation (done, landed differently than planned)
 
-**Where:** `cratelier-core::vars`
+**Where:** `cratelier-core::project::types`, not a separate `vars` module —
+`FieldType` grew to 7 variants (`KebabCase`, `SnakeCase`,
+`ScreamingSnakeCase`, `PascalCase`, `Semver`, `Path`, `Choice`) as the
+schema work progressed, so validation became a `validate(variable_name,
+kind, value) -> Result<(), ValidationError>` dispatcher over all of them
+rather than a single project-name function. `foundry`'s
+`validate_project_name` logic (`src/lib.rs:540`) is ported verbatim as the
+`KebabCase` case. 18 tests total across `tests/validation.rs` and
+`tests/field_type_parsing.rs`.
 
-Port `validate_project_name` and the kebab→snake `crate_ident` transform
-from `foundry/src/lib.rs:540` as-is — same rejection behavior for path
-traversal (`../escape`, `nested/project`), same kebab-case requirement.
-
-**Checkpoint:** the old test cases (`accepts_a_kebab_case_project_name`,
-`rejects_path_like_project_names`) pass against the new location, unchanged
-in behavior.
+**Still outstanding from the original Phase 2 scope:** the kebab→snake
+`crate_ident` transform was never ported. It doesn't fit the current
+`validate` dispatcher (validation checks a value is *conformant*; deriving
+`crate_ident` *transforms* a value) — give it its own function when
+something actually needs it, likely around Phase 6 when real Rust profiles
+start generating `Cargo.toml`/`lib.rs` and need the identifier form of
+`project_name`.
 
 ---
 
