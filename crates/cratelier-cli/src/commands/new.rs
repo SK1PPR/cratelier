@@ -1,0 +1,92 @@
+//! `cratelier new` — generate a project from a profile.
+
+use std::path::PathBuf;
+
+use clap::Args as ClapArgs;
+use cratelier_core::{
+    engine::{Bundle, run_generate},
+    fs::{FsSink, InMemorySink},
+};
+use cratelier_source::embedded;
+
+use crate::{
+    commands::{check_vars, parse_vars},
+    error::{CliError, Result},
+    project_dir,
+};
+
+#[derive(Debug, ClapArgs)]
+pub struct Args {
+    /// Name of the project to generate, in kebab-case.
+    pub name: String,
+
+    /// Profile to generate from, as `language/name` or `language/name@version`.
+    #[arg(long, default_value = "rust/cli")]
+    pub profile: String,
+
+    /// Where to write the project. Defaults to a directory named after it.
+    #[arg(long)]
+    pub path: Option<PathBuf>,
+
+    /// Additional profile variables, as `name=value`. Repeatable.
+    #[arg(long = "var", value_name = "NAME=VALUE")]
+    pub vars: Vec<String>,
+
+    /// Generate and report, without writing anything.
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+pub fn run(args: Args) -> Result {
+    let target = args.path.unwrap_or_else(|| PathBuf::from(&args.name));
+
+    let chain = embedded::resolve_chain(&args.profile)?;
+
+    let mut vars = parse_vars(&args.vars)?;
+    // The positional name is the one variable every profile has, so it is
+    // an argument rather than another `--var`.
+    vars.insert("project_name".to_string(), args.name.clone());
+    check_vars(&chain, &vars)?;
+
+    // Generate into memory first: a profile that fails halfway should not
+    // leave a half-written directory behind, and it lets --dry-run take the
+    // identical path.
+    let bundles: Vec<Bundle> = chain.iter().map(|r| r.bundle.clone()).collect();
+    let mut staged = InMemorySink::new();
+    run_generate(&bundles, &vars, &mut staged)?;
+
+    let leaf = chain.last().expect("a resolved chain is never empty");
+
+    if args.dry_run {
+        println!("{} would write {} files:", leaf.reference, staged.len());
+        for (path, _) in staged.iter() {
+            println!("  {}", path.display());
+        }
+        return Ok(());
+    }
+
+    if !project_dir::is_free(&target)? {
+        return Err(CliError::TargetNotEmpty(target));
+    }
+
+    let mut sink = FsSink::new(&target);
+    for (path, contents) in staged.iter() {
+        use cratelier_core::fs::OutputSink;
+        sink.write(path, contents).map_err(|error| match error {
+            cratelier_core::fs::WriteError::Io(error) => CliError::Io {
+                path: target.join(path),
+                error,
+            },
+        })?;
+    }
+
+    println!(
+        "Generated {} from {} ({} files)",
+        target.display(),
+        leaf.reference,
+        staged.len()
+    );
+    println!("Next: cd {} && cargo test", target.display());
+
+    Ok(())
+}

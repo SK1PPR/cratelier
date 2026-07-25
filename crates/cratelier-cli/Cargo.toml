@@ -13,3 +13,4 @@ path = "src/main.rs"
 [dependencies]
 cratelier-core = { path = "../cratelier-core" }
 cratelier-source = { path = "../cratelier-source" }
+clap = { version = "4", features = ["derive"] }

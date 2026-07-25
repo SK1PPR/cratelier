@@ -1,7 +1,67 @@
-//! `cratelier` binary — argument parsing and trust-gate UX only.
-//! Generation/verification logic lives in cratelier-core; source
-//! resolution (embedded/local/git) lives in cratelier-source.
+//! `cratelier` binary — argument parsing, filesystem access, and terminal
+//! output. Generation and verification logic live in `cratelier-core`;
+//! finding profiles is `cratelier-source`'s job.
 
-fn main() {
-    println!("cratelier: scaffold only, not yet implemented");
+mod commands;
+mod error;
+mod project_dir;
+
+use std::process::ExitCode;
+
+use clap::{Parser, Subcommand};
+
+/// Generate and verify opinionated, scriptable repository baselines.
+#[derive(Debug, Parser)]
+#[command(name = "cratelier", version, about, long_about = None)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Generate a new project from a profile.
+    New(commands::new::Args),
+
+    /// Inspect the profiles this binary ships with.
+    #[command(subcommand)]
+    Profile(ProfileCommand),
+
+    /// Check a generated project still has everything its profile requires.
+    Verify(commands::verify::Args),
+
+    /// Report on a project's toolchain and its generated state.
+    Doctor(commands::doctor::Args),
+
+    /// Show how a project has diverged from the template it came from.
+    DiffTemplate(commands::diff_template::Args),
+}
+
+#[derive(Debug, Subcommand)]
+enum ProfileCommand {
+    /// List the available profiles.
+    List,
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+
+    let outcome = match cli.command {
+        Command::New(args) => commands::new::run(args),
+        Command::Profile(ProfileCommand::List) => commands::profile_list::run(),
+        Command::Verify(args) => commands::verify::run(args),
+        Command::Doctor(args) => commands::doctor::run(args),
+        Command::DiffTemplate(args) => commands::diff_template::run(args),
+    };
+
+    match outcome {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("cratelier: {error}");
+            for hint in error.hints() {
+                eprintln!("  hint: {hint}");
+            }
+            ExitCode::FAILURE
+        }
+    }
 }
