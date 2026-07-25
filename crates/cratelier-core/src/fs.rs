@@ -51,6 +51,30 @@ impl InMemorySink {
     pub fn contents(&self, path: &Path) -> Option<&str> {
         self.mem.get(path).map(String::as_str)
     }
+
+    /// Every path written, with its contents, in path order.
+    ///
+    /// Sorted rather than in write order so callers that report on the set
+    /// — verification, drift — produce stable output.
+    pub fn iter(&self) -> impl Iterator<Item = (&Path, &str)> {
+        let mut entries: Vec<(&Path, &str)> = self
+            .mem
+            .iter()
+            .map(|(path, contents)| (path.as_path(), contents.as_str()))
+            .collect();
+        entries.sort_by(|a, b| a.0.cmp(b.0));
+        entries.into_iter()
+    }
+
+    /// How many files were written.
+    pub fn len(&self) -> usize {
+        self.mem.len()
+    }
+
+    /// Whether nothing was written.
+    pub fn is_empty(&self) -> bool {
+        self.mem.is_empty()
+    }
 }
 
 impl Default for InMemorySink {

@@ -87,3 +87,24 @@ impl From<toml::de::Error> for ParseError {
 pub fn parse(raw: &str) -> Result<Profile, ParseError> {
     Ok(toml::from_str(raw)?)
 }
+
+/// What a generated project records about where it came from — the
+/// `.cratelier/project.toml` a profile writes during generation.
+///
+/// Without it, `verify` and `diff-template` would have to guess which
+/// profile and which variable values to compare against.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct ProjectRecord {
+    /// The fully qualified profile reference this project was generated
+    /// from, e.g. `"rust/cli@0.1.0"`.
+    pub profile: String,
+
+    /// The variable values it was generated with.
+    #[serde(default)]
+    pub variables: BTreeMap<String, String>,
+}
+
+/// Parse a generated project's `.cratelier/project.toml`.
+pub fn parse_record(raw: &str) -> Result<ProjectRecord, ParseError> {
+    Ok(toml::from_str(raw)?)
+}

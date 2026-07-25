@@ -13,3 +13,4 @@ pub mod engine;
 pub mod fs;
 pub mod project;
 pub mod vars;
+pub mod verify;
