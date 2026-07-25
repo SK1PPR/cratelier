@@ -65,11 +65,35 @@ impl OutputSink for InMemorySink {
 }
 
 /// Real-filesystem [`OutputSink`], used by the CLI.
-pub struct FsSink;
+///
+/// Writes are rooted at [`FsSink::root`], and missing parent directories are
+/// created on the way — a profile script emits `crates/foo/src/main.rs`
+/// without having to declare the directories first.
+pub struct FsSink {
+    root: PathBuf,
+}
+
+impl FsSink {
+    /// A sink that writes every path relative to `root`.
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self { root: root.into() }
+    }
+
+    /// The directory every write is resolved against.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+}
 
 impl OutputSink for FsSink {
     fn write(&mut self, path: &Path, contents: &str) -> Result<(), WriteError> {
-        fs::write(path, contents)?;
+        let target = self.root.join(path);
+
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
+        }
+
+        fs::write(target, contents)?;
         Ok(())
     }
 }
@@ -106,28 +130,46 @@ mod tests {
         assert_eq!(sink.contents(Path::new("missing.txt")), None);
     }
 
+    /// A unique, empty directory under the system temp dir.
+    fn temp_root(tag: u32) -> PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "cratelier-fs-sink-test-{}-{tag}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        root
+    }
+
     #[test]
     fn fs_sink_writes_real_file() {
-        let path = std::env::temp_dir().join(format!(
-            "cratelier-fs-sink-test-{}-{}.txt",
-            std::process::id(),
-            line!()
-        ));
-        let mut sink = FsSink;
+        let root = temp_root(line!());
+        let mut sink = FsSink::new(&root);
 
-        sink.write(&path, "hello from disk").unwrap();
-        let read_back = fs::read_to_string(&path).unwrap();
-        fs::remove_file(&path).unwrap();
+        sink.write(Path::new("hello.txt"), "hello from disk").unwrap();
+        let read_back = fs::read_to_string(root.join("hello.txt")).unwrap();
+        fs::remove_dir_all(&root).unwrap();
 
         assert_eq!(read_back, "hello from disk");
     }
 
     #[test]
-    fn fs_sink_reports_error_for_unwritable_path() {
-        let path = Path::new("/no/such/directory/file.txt");
-        let mut sink = FsSink;
+    fn fs_sink_creates_missing_parent_directories() {
+        let root = temp_root(line!());
+        let mut sink = FsSink::new(&root);
 
-        let err = sink.write(path, "won't land").unwrap_err();
+        sink.write(Path::new("crates/demo/src/main.rs"), "fn main() {}")
+            .unwrap();
+        let read_back = fs::read_to_string(root.join("crates/demo/src/main.rs")).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+
+        assert_eq!(read_back, "fn main() {}");
+    }
+
+    #[test]
+    fn fs_sink_reports_error_for_unwritable_path() {
+        let mut sink = FsSink::new("/no/such/directory");
+
+        let err = sink.write(Path::new("file.txt"), "won't land").unwrap_err();
 
         assert!(matches!(err, WriteError::Io(_)));
     }

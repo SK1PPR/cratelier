@@ -1,0 +1,14 @@
+format_version = 1
+language = "rust"
+name = "hello-world"
+template_version = "0.1.0"
+
+[variables.project_name]
+type = "kebab-case"
+required = true
+
+[verification]
+required_files = ["README.md"]
+
+[script]
+entrypoint = "hello_world.rhai"
