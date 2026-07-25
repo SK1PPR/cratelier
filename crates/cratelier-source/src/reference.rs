@@ -66,9 +66,7 @@ impl std::str::FromStr for Reference {
         };
 
         let (path, version) = match input.split_once('@') {
-            Some((_, version)) if version.is_empty() => {
-                return Err(reject("the version after `@` is empty"));
-            }
+            Some((_, "")) => return Err(reject("the version after `@` is empty")),
             Some((path, version)) => (path, Some(version.to_string())),
             None => (input, None),
         };

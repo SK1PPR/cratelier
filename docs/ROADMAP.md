@@ -175,6 +175,8 @@ asserts both paths+contents are present — still nothing to do with Rhai.
 
 ## Phase 5 — first host function, first vertical slice
 
+**Done.** `write_file` is registered on the engine and `generate(vars)` runs against an `OutputSink`. Writes are staged and only flushed once the hook returns, so a failing script leaves nothing behind. `tests/generate.rs` is the checkpoint.
+
 **Where:** `cratelier-core::engine`, wired to Phase 4's sink
 
 Register `write_file(path, content)` as a host function on the engine from
@@ -191,6 +193,8 @@ system's shape is now proven, everything after this is filling it in.
 ---
 
 ## Phase 6 — port the real feature surface
+
+**Done.** `profiles/rust/cli/0.1.0` generates a complete workspace. Content is computed in Rhai except for the licence texts and `.gitignore`, which ship as verbatim assets under `files/` and are reached with `asset`/`copy_asset` — the `files/` option the phase left open. The outstanding Phase 2 item, `crate_ident`, landed here as `core::vars` and is exposed to scripts as a host function.
 
 **Where:** new profiles under `profiles/rust/...`, still using the throwaway
 script pattern from Phase 5 (no `extends` yet)
@@ -213,6 +217,8 @@ identical (or intentionally improved) to what `foundry`'s old CLI-only
 ---
 
 ## Phase 7 — extends / call_parent
+
+**Done.** Chains are dispatched root-first with late binding by hook name; `call_parent(vars)` delegates to the nearest ancestor defining the same hook, and the vars a child passes up are how it configures its parent. `rust/base` now holds everything shared and `rust/cli`, `rust/daemon`, `rust/public-lib`, and `rust/no-std-lib` are a few dozen lines each. All four generate projects that pass `cargo fmt --check`, `cargo clippy -D warnings`, and their own tests.
 
 **Where:** `cratelier-core::engine`
 
@@ -238,6 +244,8 @@ of just adding a new way to do the same thing.
 
 ## Phase 8 — CLI wiring
 
+**Done.** `new`, `profile list`, `verify`, `doctor`, and `diff-template` are wired through `cratelier-source::embedded`. `new` stages into memory and only touches disk if the target is empty, so `--dry-run` takes the identical path. `verify`/`diff-template` work off the `.cratelier/project.toml` each profile writes.
+
 **Where:** `cratelier-cli`
 
 Wire `cratelier-core` + `cratelier-source` (still just the `embedded`
@@ -252,6 +260,8 @@ produces a real directory on disk you can `cd` into and `cargo build`.
 ---
 
 ## Phase 9 — remote source resolution + trust gate
+
+**Not started.** Blocked on nothing technical, but see Phase 11 — the CLI and the schema should be robust before anything untrusted is executed.
 
 **Where:** `cratelier-source::git`, `cratelier-source::cache`, plus CLI
 prompt/flag wiring
@@ -275,12 +285,97 @@ running.
 
 ## Phase 10 — write the ADR for real
 
+**Done.** `docs/adr/0001-scripted-profiles.md` is accepted, with the real host-function list, hook contract, staging semantics, and `extends`/`call_parent` behaviour.
+
 **Where:** `docs/adr/0001-scripted-profiles.md` (already stubbed)
 
 Fill in the "Decision" and "Consequences" sections now that the shape is
 proven rather than speculative: the actual host function list, hook names,
 capability flag semantics, and what `extends`/`call_parent` really ended up
 looking like once Phase 7 forced the details to get concrete.
+
+---
+
+## Phase 11 — make the CLI robust
+
+**Where:** `cratelier-cli`, `cratelier-core::project`
+
+The command surface works; it is not yet hard to misuse. Before anyone
+else's profiles run through it:
+
+- a `text` variable type — descriptions and build targets are currently
+  squeezed into `path`, which validates the wrong thing
+- variable defaults in `profile.toml`, so a script stops re-implementing
+  `default_to` and `--var` stops being the only way to see what is
+  configurable
+- interactive prompting for required variables when a terminal is attached,
+  and `--yes`/non-interactive for CI
+- `cratelier new` in an existing repo: generate only the missing files
+  rather than refusing outright
+- `doctor` reporting on the toolchain (rustc/cargo present, version against
+  the recorded MSRV), not only on files
+
+**Checkpoint:** every failure mode a first-time user can hit produces a
+message naming what to do next, and `--help` alone is enough to generate any
+embedded profile correctly.
+
+---
+
+## Phase 12 — make generation language-agnostic
+
+**Where:** `cratelier-core::project`, `profiles/`
+
+Nothing in the engine is Rust-specific, but the schema is: `Language` is a
+closed enum with one variant, and `crate_ident`/`pascal_ident` are named for
+Cargo. Generalise it:
+
+- `language` becomes a validated free-form namespace, so `python/`,
+  `typescript/`, and `go/` are additions to `profiles/`, not to `core`
+- rename the identifier helpers to what they actually do (`snake_ident`,
+  `pascal_ident`, `kebab_ident`) and stop implying a crate
+- prove it with one non-Rust profile family — suggest `python/lib`, since
+  its packaging metadata is different enough to catch Rust assumptions
+
+**Checkpoint:** a `python/lib` profile generates a working project, and no
+part of `cratelier-core` mentions Cargo.
+
+---
+
+## Phase 13 — distribution
+
+**Where:** release tooling, not the crates
+
+Getting the binary onto machines that don't have a Rust toolchain:
+
+- tagged releases that build binaries for macOS (arm64, x86_64) and Linux
+- a Homebrew tap with a formula pointing at those release artifacts
+- `cargo install cratelier` staying viable for people who do have Rust
+
+**Checkpoint:** `brew install <tap>/cratelier && cratelier new my-tool`
+works on a machine with no Rust installed.
+
+---
+
+## Phase 14 — a registry of published profiles
+
+**Where:** `cratelier-source`, plus whatever hosts the index
+
+Phase 9 makes it possible to run a profile from a git URL. This makes it
+possible to *find* one. Requires Phases 9 and 12 first — there is no point
+in an index of profiles nobody can safely run, or that can only generate
+Rust.
+
+- an index mapping `language/name` to a source and its published versions
+- `cratelier profile search`, and `profile list --remote`
+- publishing: what a profile author runs, and what is checked before a
+  profile is accepted (schema validity, that it generates, that its
+  `required_files` are actually produced)
+- trust presentation: the capability flags a profile requests, shown before
+  it runs, every time it is not an embedded profile
+
+**Checkpoint:** a profile authored outside this repository can be published,
+found by search, and generated from — with its requested capabilities shown
+and confirmed before any of its code runs.
 
 ---
 
