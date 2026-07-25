@@ -122,7 +122,10 @@ fn validate_path(value: &str) -> Result<(), String> {
         return Err("must be a relative path, not absolute".to_string());
     }
 
-    if path.components().any(|c| c == std::path::Component::ParentDir) {
+    if path
+        .components()
+        .any(|c| c == std::path::Component::ParentDir)
+    {
         return Err("must not contain '..' path segments".to_string());
     }
 

@@ -19,17 +19,32 @@ fn all_variable_kinds_profile_parses_every_field_type() {
     let raw = include_str!("fixtures/all_variable_kinds.toml");
     let profile = project::parse(raw).expect("all-variable-kinds profile.toml should parse");
 
-    assert!(matches!(profile.variables["project_name"].kind, project::FieldType::KebabCase));
+    assert!(matches!(
+        profile.variables["project_name"].kind,
+        project::FieldType::KebabCase
+    ));
     assert!(profile.variables["project_name"].required);
 
-    assert!(matches!(profile.variables["msrv"].kind, project::FieldType::Semver));
+    assert!(matches!(
+        profile.variables["msrv"].kind,
+        project::FieldType::Semver
+    ));
 
-    assert!(matches!(profile.variables["output_dir"].kind, project::FieldType::Path));
-    assert!(!profile.variables["output_dir"].required, "required should default to false");
+    assert!(matches!(
+        profile.variables["output_dir"].kind,
+        project::FieldType::Path
+    ));
+    assert!(
+        !profile.variables["output_dir"].required,
+        "required should default to false"
+    );
 
     match &profile.variables["edition"].kind {
         project::FieldType::Choice { one_of } => {
-            assert_eq!(one_of, &["2018".to_string(), "2021".to_string(), "2024".to_string()]);
+            assert_eq!(
+                one_of,
+                &["2018".to_string(), "2021".to_string(), "2024".to_string()]
+            );
         }
         other => panic!("expected Choice variant for edition, got {other:?}"),
     }
@@ -58,5 +73,8 @@ fn missing_required_field_fails_to_parse() {
     "#; // missing [verification], which is not Option<T>
 
     let result = project::parse(raw);
-    assert!(result.is_err(), "profile.toml missing [verification] should fail to parse");
+    assert!(
+        result.is_err(),
+        "profile.toml missing [verification] should fail to parse"
+    );
 }

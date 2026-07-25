@@ -34,7 +34,7 @@ fn vars(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 
 fn generate(pairs: &[(&str, &str)]) -> InMemorySink {
     let mut sink = InMemorySink::new();
-    run_generate(&bundle(), &vars(pairs), &mut sink).expect("rust/cli should generate");
+    run_generate(&[bundle()], &vars(pairs), &mut sink).expect("rust/cli should generate");
     sink
 }
 
@@ -144,16 +144,13 @@ fn the_ci_workflow_checks_the_declared_msrv() {
 fn provenance_records_the_profile_and_the_variables_used() {
     let sink = generate(&[("project_name", "my-tool"), ("edition", "2021")]);
 
-    let provenance = sink
-        .contents(Path::new(".cratelier/project.toml"))
-        .unwrap();
+    let provenance = sink.contents(Path::new(".cratelier/project.toml")).unwrap();
     assert!(provenance.contains(r#"profile = "rust/cli@0.1.0""#));
     assert!(provenance.contains(r#"project_name = "my-tool""#));
     assert!(provenance.contains(r#"edition = "2021""#));
 
     // It has to be readable back, not just written.
-    let parsed: toml::Value =
-        toml::from_str(provenance).expect("provenance should be valid TOML");
+    let parsed: toml::Value = toml::from_str(provenance).expect("provenance should be valid TOML");
     assert_eq!(parsed["profile"].as_str(), Some("rust/cli@0.1.0"));
 }
 

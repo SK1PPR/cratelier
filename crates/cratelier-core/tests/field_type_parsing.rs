@@ -38,7 +38,10 @@ fn semver_variable_parses() {
     let profile = project::parse(raw).expect("semver variable should parse");
     let var = &profile.variables["msrv"];
     assert!(matches!(var.kind, project::FieldType::Semver));
-    assert!(!var.required, "required should default to false when omitted");
+    assert!(
+        !var.required,
+        "required should default to false when omitted"
+    );
 }
 
 #[test]
@@ -81,7 +84,10 @@ fn choice_variable_parses_with_one_of() {
     let var = &profile.variables["edition"];
     match &var.kind {
         project::FieldType::Choice { one_of } => {
-            assert_eq!(one_of, &["2018".to_string(), "2021".to_string(), "2024".to_string()]);
+            assert_eq!(
+                one_of,
+                &["2018".to_string(), "2021".to_string(), "2024".to_string()]
+            );
         }
         other => panic!("expected Choice variant, got {other:?}"),
     }
@@ -102,7 +108,10 @@ fn choice_variable_missing_one_of_fails_to_parse() {
     "#;
 
     let result = project::parse(raw);
-    assert!(result.is_err(), "choice without one_of should fail to parse");
+    assert!(
+        result.is_err(),
+        "choice without one_of should fail to parse"
+    );
 }
 
 #[test]
@@ -120,5 +129,8 @@ fn unknown_type_fails_to_parse() {
     "#;
 
     let result = project::parse(raw);
-    assert!(result.is_err(), "unrecognized type should fail to parse, not silently succeed");
+    assert!(
+        result.is_err(),
+        "unrecognized type should fail to parse, not silently succeed"
+    );
 }

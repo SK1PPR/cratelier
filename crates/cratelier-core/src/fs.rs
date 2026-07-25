@@ -42,7 +42,9 @@ pub struct InMemorySink {
 
 impl InMemorySink {
     pub fn new() -> Self {
-        Self { mem: HashMap::new() }
+        Self {
+            mem: HashMap::new(),
+        }
     }
 
     /// Contents previously written to `path`, if any.
@@ -145,7 +147,8 @@ mod tests {
         let root = temp_root(line!());
         let mut sink = FsSink::new(&root);
 
-        sink.write(Path::new("hello.txt"), "hello from disk").unwrap();
+        sink.write(Path::new("hello.txt"), "hello from disk")
+            .unwrap();
         let read_back = fs::read_to_string(root.join("hello.txt")).unwrap();
         fs::remove_dir_all(&root).unwrap();
 

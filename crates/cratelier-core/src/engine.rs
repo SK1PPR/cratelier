@@ -125,51 +125,94 @@ pub fn run_inline(script: &str, fn_name: &str) -> Result<Dynamic, Box<rhai::Eval
     engine.call_fn(&mut Scope::new(), &ast, fn_name, ())
 }
 
-/// Run a profile's `generate(vars)` hook, writing whatever it emits into
-/// `sink`.
+/// Run a profile chain's `generate(vars)` hook, writing whatever it emits
+/// into `sink`.
+///
+/// `chain` is ordered root-first: the profile the user asked for is last,
+/// its `extends` parent before it, and so on.
 pub fn run_generate(
-    bundle: &Bundle,
+    chain: &[Bundle],
     vars: &Vars,
     sink: &mut dyn OutputSink,
 ) -> Result<(), EngineError> {
-    run_hook(bundle, "generate", vars, sink)
+    run_hook(chain, "generate", vars, sink)
 }
 
-/// Run one named hook of a profile against `sink`.
+/// Run one named hook of a profile chain against `sink`.
 ///
-/// Nothing reaches `sink` unless the hook returns successfully.
+/// The hook runs on the most-derived profile that defines it; that
+/// definition can delegate up the chain with `call_parent(vars)`. Nothing
+/// reaches `sink` unless the whole run returns successfully.
 pub fn run_hook(
-    bundle: &Bundle,
+    chain: &[Bundle],
     hook: &str,
     vars: &Vars,
     sink: &mut dyn OutputSink,
 ) -> Result<(), EngineError> {
-    let writes: WriteLog = Rc::new(RefCell::new(Vec::new()));
-    let engine = build_engine(Rc::clone(&writes), Rc::new(bundle.assets.clone()));
-
-    let ast = engine
-        .compile(&bundle.script)
-        .map_err(|e| EngineError::Compile(e.to_string()))?;
-
-    if !defines_hook(&ast, hook) {
+    if chain.is_empty() {
         return Err(EngineError::MissingHook(hook.to_string()));
     }
 
+    // Host functions play no part in compilation, so one plain engine can
+    // compile every level; the per-level engines below add the functions.
+    let compiler = base_engine();
+    let mut asts = Vec::with_capacity(chain.len());
+    for bundle in chain {
+        asts.push(
+            compiler
+                .compile(&bundle.script)
+                .map_err(|e| EngineError::Compile(e.to_string()))?,
+        );
+    }
+    let asts = Rc::new(asts);
+
+    // A child's asset shadows its parent's under the same name, the same
+    // way a child's hook shadows the parent's.
+    let mut assets = Assets::new();
+    for bundle in chain {
+        assets.extend(bundle.assets.iter().map(|(k, v)| (k.clone(), v.clone())));
+    }
+
+    let level = nearest_definition(&asts, asts.len() - 1, hook)
+        .ok_or_else(|| EngineError::MissingHook(hook.to_string()))?;
+
+    let writes: WriteLog = Rc::new(RefCell::new(Vec::new()));
+    call_level(&asts, level, hook, vars, &Rc::new(assets), &writes)?;
+
+    flush(&writes, sink)
+}
+
+/// Run `hook` as defined at exactly this level of the chain.
+fn call_level(
+    asts: &Rc<Vec<rhai::AST>>,
+    level: usize,
+    hook: &str,
+    vars: &Vars,
+    assets: &Rc<Assets>,
+    writes: &WriteLog,
+) -> Result<(), EngineError> {
+    let engine = build_engine_at(Rc::clone(writes), Rc::clone(assets), asts, level, hook);
+
     engine
-        .call_fn::<Dynamic>(&mut Scope::new(), &ast, hook, (vars_map(vars),))
+        .call_fn::<Dynamic>(&mut Scope::new(), &asts[level], hook, (vars_map(vars),))
         // A hook's return value carries no meaning; its writes are the output.
         .map(|_| ())
         .map_err(|e| EngineError::Script {
             hook: hook.to_string(),
             message: e.to_string(),
-        })?;
-
-    flush(&writes, sink)
+        })
 }
 
-/// A Rhai engine with cratelier's host functions registered and its
-/// resource ceilings applied.
-fn build_engine(writes: WriteLog, assets: Rc<Assets>) -> Engine {
+/// The deepest level at or below `from` that defines `hook`.
+fn nearest_definition(asts: &[rhai::AST], from: usize, hook: &str) -> Option<usize> {
+    (0..=from)
+        .rev()
+        .find(|&level| defines_hook(&asts[level], hook))
+}
+
+/// A Rhai engine with cratelier's resource ceilings applied and nothing
+/// else — no host functions, no ambient capabilities.
+fn base_engine() -> Engine {
     let mut engine = Engine::new();
 
     engine.set_max_operations(MAX_OPERATIONS);
@@ -182,7 +225,23 @@ fn build_engine(writes: WriteLog, assets: Rc<Assets>) -> Engine {
     engine.on_print(|_| {});
     engine.on_debug(|_, _, _| {});
 
+    engine
+}
+
+/// A Rhai engine for one level of a profile chain: the host functions its
+/// script may call, including a `call_parent` bound to that level.
+fn build_engine_at(
+    writes: WriteLog,
+    assets: Rc<Assets>,
+    asts: &Rc<Vec<rhai::AST>>,
+    level: usize,
+    hook: &str,
+) -> Engine {
+    let mut engine = base_engine();
+
     let copy_writes = Rc::clone(&writes);
+    let parent_writes = Rc::clone(&writes);
+    let parent_assets = Rc::clone(&assets);
     engine.register_fn("write_file", move |path: &str, contents: &str| {
         writes
             .borrow_mut()
@@ -192,9 +251,7 @@ fn build_engine(writes: WriteLog, assets: Rc<Assets>) -> Engine {
     // Verbatim files: `asset` reads one so a script can splice it into
     // something larger, `copy_asset` emits it unchanged.
     let read_assets = Rc::clone(&assets);
-    engine.register_fn("asset", move |name: &str| {
-        lookup_asset(&read_assets, name)
-    });
+    engine.register_fn("asset", move |name: &str| lookup_asset(&read_assets, name));
     engine.register_fn("copy_asset", move |name: &str, dest: &str| {
         let contents = lookup_asset(&assets, name)?;
         copy_writes
@@ -208,6 +265,31 @@ fn build_engine(writes: WriteLog, assets: Rc<Assets>) -> Engine {
     engine.register_fn("crate_ident", |value: &str| crate::vars::crate_ident(value));
     engine.register_fn("pascal_ident", |value: &str| {
         crate::vars::pascal_ident(value)
+    });
+
+    // `call_parent(vars)` runs the nearest ancestor's version of the hook
+    // this level is currently running, so a child can extend a parent
+    // rather than replace it. The vars it passes need not be the ones it
+    // received — augmenting them is how a child configures its parent.
+    let parent_asts = Rc::clone(asts);
+    let parent_hook = hook.to_string();
+    engine.register_fn("call_parent", move |vars: Map| {
+        let parent = level
+            .checked_sub(1)
+            .and_then(|below| nearest_definition(&parent_asts, below, &parent_hook))
+            .ok_or_else(|| -> Box<rhai::EvalAltResult> {
+                format!("`{parent_hook}()` has no parent definition to call").into()
+            })?;
+
+        call_level(
+            &parent_asts,
+            parent,
+            &parent_hook,
+            &vars_from_map(&vars),
+            &parent_assets,
+            &parent_writes,
+        )
+        .map_err(|e| -> Box<rhai::EvalAltResult> { e.to_string().into() })
     });
 
     engine
@@ -230,6 +312,14 @@ fn defines_hook(ast: &rhai::AST, hook: &str) -> bool {
 fn vars_map(vars: &Vars) -> Map {
     vars.iter()
         .map(|(name, value)| (name.into(), Dynamic::from(value.clone())))
+        .collect()
+}
+
+/// The reverse of [`vars_map`], for variables handed back from a script via
+/// `call_parent`. Non-string values are stringified rather than dropped.
+fn vars_from_map(map: &Map) -> Vars {
+    map.iter()
+        .map(|(name, value)| (name.to_string(), value.to_string()))
         .collect()
 }
 

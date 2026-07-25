@@ -11,14 +11,20 @@ fn calls_named_function_and_returns_its_value() {
 fn missing_function_name_fails_cleanly_not_panics() {
     let script = "fn hello() { 42 }";
     let result = run_inline(script, "does_not_exist");
-    assert!(result.is_err(), "calling an undefined function should return Err");
+    assert!(
+        result.is_err(),
+        "calling an undefined function should return Err"
+    );
 }
 
 #[test]
 fn malformed_script_fails_cleanly_not_panics() {
     let script = "fn hello( { this is not valid rhai";
     let result = run_inline(script, "hello");
-    assert!(result.is_err(), "a script that fails to compile should return Err, not panic");
+    assert!(
+        result.is_err(),
+        "a script that fails to compile should return Err, not panic"
+    );
 }
 
 #[test]
@@ -27,5 +33,8 @@ fn function_arguments_are_not_supported_yet() {
     // arguments. A script expecting parameters will fail at call time.
     let script = "fn add_one(x) { x + 1 }";
     let result = run_inline(script, "add_one");
-    assert!(result.is_err(), "calling a function that expects an argument with none should fail");
+    assert!(
+        result.is_err(),
+        "calling a function that expects an argument with none should fail"
+    );
 }
