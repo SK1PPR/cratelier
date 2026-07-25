@@ -4,7 +4,7 @@ use crate::project::ValidationError;
 /// `type = "kebab-case"`. Internally tagged so data-carrying variants like
 /// [`FieldType::Choice`] can add sibling keys (e.g. `one_of`) in the same
 /// table.
-#[derive(Debug, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum FieldType {
     /// Lowercase, hyphen-separated, e.g. `"my-crate"`.

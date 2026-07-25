@@ -15,7 +15,7 @@ pub use variable_spec::VariableSpec;
 pub use verification_spec::VerificationSpec;
 
 /// The parsed, in-memory representation of a `profile.toml` file.
-#[derive(Debug, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Deserialize)]
 pub struct Profile {
     /// Schema version of the file format itself, not the content.
     pub format_version: u32,
