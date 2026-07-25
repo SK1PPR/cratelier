@@ -1,0 +1,42 @@
+format_version = 1
+language = "rust"
+name = "no-std-lib"
+template_version = "0.1.0"
+extends = "rust/base@0.1.0"
+
+[variables.project_name]
+type = "kebab-case"
+required = true
+
+[variables.edition]
+type = "choice"
+one_of = ["2018", "2021", "2024"]
+
+[variables.msrv]
+type = "semver"
+
+# The bare-metal target CI builds against to prove the crate really is
+# no_std. Override it for a different architecture.
+[variables.no_std_target]
+type = "path"
+
+[verification]
+required_files = [
+  "Cargo.toml",
+  "README.md",
+  "CONTRIBUTING.md",
+  "SECURITY.md",
+  "LICENSE-MIT",
+  "LICENSE-APACHE",
+  ".gitignore",
+  ".github/workflows/ci.yml",
+  ".github/workflows/no-std.yml",
+  "docs/architecture.md",
+  "docs/adr/README.md",
+  ".cratelier/project.toml",
+]
+
+[script]
+entrypoint = "profile.rhai"
+network = false
+exec = false

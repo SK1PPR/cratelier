@@ -1,0 +1,39 @@
+format_version = 1
+language = "rust"
+name = "base"
+template_version = "0.1.0"
+
+# Everything shared by every Rust profile: the workspace, the licences, the
+# governance files, the docs skeleton, CI, and provenance. It writes no
+# `src/`, so it is meant to be extended rather than used directly.
+
+[variables.project_name]
+type = "kebab-case"
+required = true
+
+[variables.edition]
+type = "choice"
+one_of = ["2018", "2021", "2024"]
+
+[variables.msrv]
+type = "semver"
+
+[verification]
+required_files = [
+  "Cargo.toml",
+  "README.md",
+  "CONTRIBUTING.md",
+  "SECURITY.md",
+  "LICENSE-MIT",
+  "LICENSE-APACHE",
+  ".gitignore",
+  ".github/workflows/ci.yml",
+  "docs/architecture.md",
+  "docs/adr/README.md",
+  ".cratelier/project.toml",
+]
+
+[script]
+entrypoint = "profile.rhai"
+network = false
+exec = false

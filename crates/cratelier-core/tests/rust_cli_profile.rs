@@ -1,8 +1,9 @@
-//! Phase 6: the first real profile, `rust/cli`, generated end to end.
+//! Phases 6 and 7: the `rust/cli` profile generated end to end, on top of
+//! the shared `rust/base` it extends.
 //!
-//! The profile lives at the repository root under `profiles/`; embedding it
-//! into the binary is `cratelier-source`'s job, so this test loads it with
-//! `include_str!` and drives `cratelier-core` directly.
+//! The profiles live at the repository root under `profiles/`; embedding
+//! them into the binary is `cratelier-source`'s job, so this test loads
+//! them with `include_str!` and drives `cratelier-core` directly.
 
 use std::{collections::BTreeMap, path::Path};
 
@@ -12,17 +13,20 @@ use cratelier_core::{
     project,
 };
 
+const BASE_SCRIPT: &str = include_str!("../../../profiles/rust/base/0.1.0/profile.rhai");
 const MANIFEST: &str = include_str!("../../../profiles/rust/cli/0.1.0/profile.toml");
 const SCRIPT: &str = include_str!("../../../profiles/rust/cli/0.1.0/profile.rhai");
-const LICENSE_APACHE: &str = include_str!("../../../profiles/rust/cli/0.1.0/files/LICENSE-APACHE");
-const MIT_BODY: &str = include_str!("../../../profiles/rust/cli/0.1.0/files/mit-body");
-const GITIGNORE: &str = include_str!("../../../profiles/rust/cli/0.1.0/files/gitignore");
+const LICENSE_APACHE: &str = include_str!("../../../profiles/rust/base/0.1.0/files/LICENSE-APACHE");
+const MIT_BODY: &str = include_str!("../../../profiles/rust/base/0.1.0/files/mit-body");
+const GITIGNORE: &str = include_str!("../../../profiles/rust/base/0.1.0/files/gitignore");
 
-fn bundle() -> Bundle {
-    Bundle::new(SCRIPT)
+fn chain() -> [Bundle; 2] {
+    let base = Bundle::new(BASE_SCRIPT)
         .with_asset("LICENSE-APACHE", LICENSE_APACHE)
         .with_asset("mit-body", MIT_BODY)
-        .with_asset("gitignore", GITIGNORE)
+        .with_asset("gitignore", GITIGNORE);
+
+    [base, Bundle::new(SCRIPT)]
 }
 
 fn vars(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -34,7 +38,7 @@ fn vars(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 
 fn generate(pairs: &[(&str, &str)]) -> InMemorySink {
     let mut sink = InMemorySink::new();
-    run_generate(&[bundle()], &vars(pairs), &mut sink).expect("rust/cli should generate");
+    run_generate(&chain(), &vars(pairs), &mut sink).expect("rust/cli should generate");
     sink
 }
 
@@ -43,6 +47,7 @@ fn the_profile_manifest_and_script_agree() {
     let profile = project::parse(MANIFEST).expect("profile.toml should parse");
 
     assert_eq!(profile.name, "cli");
+    assert_eq!(profile.extends.as_deref(), Some("rust/base@0.1.0"));
     let script = profile.script.expect("rust/cli is a scripted profile");
     assert_eq!(script.entrypoint, "profile.rhai");
     assert!(!script.network, "generation needs no network access");
