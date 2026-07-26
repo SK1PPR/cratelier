@@ -10,3 +10,5 @@ description = "Template source resolution: embedded, local, and remote (git) pro
 cratelier-core = { path = "../cratelier-core" }
 include_dir = "0.7"
 semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

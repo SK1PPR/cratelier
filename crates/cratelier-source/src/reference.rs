@@ -4,8 +4,17 @@
 //! a source's job.
 
 /// A parsed profile reference.
+///
+/// Two namespaces share this syntax. `rust/cli` is a profile that ships in
+/// the binary; `@owner/rust/cli` is one published to the registry by
+/// `owner`. The `@` is what keeps a published profile from ever shadowing
+/// a built-in one — see docs/registry.md.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reference {
+    /// The registry owner, for published profiles. `None` for the
+    /// profiles built into this binary.
+    pub owner: Option<String>,
+
     /// The language namespace, e.g. `"rust"`.
     pub language: String,
 
@@ -17,16 +26,30 @@ pub struct Reference {
 }
 
 impl Reference {
-    /// The canonical `language/name@version` string, once a version is
-    /// known.
+    /// The canonical reference string, once a version is known.
     pub fn qualified(&self, version: &str) -> String {
-        format!("{}/{}@{}", self.language, self.name, version)
+        format!("{}@{}", self.unversioned(), version)
+    }
+
+    /// The reference without its version — what the registry indexes by.
+    pub fn unversioned(&self) -> String {
+        match &self.owner {
+            Some(owner) => format!("@{owner}/{}/{}", self.language, self.name),
+            None => format!("{}/{}", self.language, self.name),
+        }
+    }
+
+    /// Whether this names a profile published to the registry rather than
+    /// one built into the binary. Published profiles run behind the trust
+    /// gate; built-in ones do not.
+    pub fn is_published(&self) -> bool {
+        self.owner.is_some()
     }
 }
 
 impl std::fmt::Display for Reference {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}/{}", self.language, self.name)?;
+        f.write_str(&self.unversioned())?;
         if let Some(version) = &self.version {
             write!(f, "@{version}")?;
         }
@@ -65,10 +88,29 @@ impl std::str::FromStr for Reference {
             reason: reason.to_string(),
         };
 
-        let (path, version) = match input.split_once('@') {
-            Some((_, "")) => return Err(reject("the version after `@` is empty")),
-            Some((path, version)) => (path, Some(version.to_string())),
+        // The version is after the *last* `@`, since a published reference
+        // opens with one: `@owner/rust/cli@0.1.0`.
+        let (path, version) = match input.rfind('@').filter(|&at| at > 0) {
+            Some(at) if at + 1 == input.len() => {
+                return Err(reject("the version after `@` is empty"));
+            }
+            Some(at) => (&input[..at], Some(input[at + 1..].to_string())),
             None => (input, None),
+        };
+
+        // `@owner/language/name` is a published profile; `language/name`
+        // is a built-in one.
+        let (owner, path) = match path.strip_prefix('@') {
+            Some(rest) => {
+                let (owner, rest) = rest
+                    .split_once('/')
+                    .ok_or_else(|| reject("no `/` after the owner"))?;
+                if owner.is_empty() {
+                    return Err(reject("the owner is empty"));
+                }
+                (Some(owner.to_string()), rest)
+            }
+            None => (None, path),
         };
 
         let (language, name) = path
@@ -86,6 +128,7 @@ impl std::str::FromStr for Reference {
         }
 
         Ok(Reference {
+            owner,
             language: language.to_string(),
             name: name.to_string(),
             version,
@@ -120,9 +163,43 @@ mod tests {
 
     #[test]
     fn display_round_trips() {
-        for input in ["rust/cli", "rust/cli@0.1.0"] {
+        for input in [
+            "rust/cli",
+            "rust/cli@0.1.0",
+            "@khushal/rust/cli",
+            "@khushal/rust/cli@0.1.0",
+        ] {
             assert_eq!(parse(input).unwrap().to_string(), input);
         }
+    }
+
+    #[test]
+    fn a_published_reference_carries_its_owner() {
+        let reference = parse("@khushal/rust/cli@0.2.0").unwrap();
+
+        assert_eq!(reference.owner.as_deref(), Some("khushal"));
+        assert_eq!(reference.language, "rust");
+        assert_eq!(reference.name, "cli");
+        assert_eq!(reference.version.as_deref(), Some("0.2.0"));
+        assert!(reference.is_published());
+    }
+
+    #[test]
+    fn a_built_in_reference_has_no_owner_and_is_not_published() {
+        let reference = parse("rust/cli").unwrap();
+
+        assert_eq!(reference.owner, None);
+        assert!(!reference.is_published());
+    }
+
+    #[test]
+    fn a_published_profile_cannot_shadow_a_built_in_one() {
+        // The `@` is load-bearing: these are different profiles, and no
+        // amount of naming makes the published one win.
+        assert_ne!(
+            parse("@someone/rust/cli").unwrap(),
+            parse("rust/cli").unwrap()
+        );
     }
 
     #[test]
@@ -133,6 +210,8 @@ mod tests {
             ("rust/", "name is empty"),
             ("rust/cli@", "version after `@` is empty"),
             ("rust/extra/cli", "more than one `/`"),
+            ("@/rust/cli", "owner is empty"),
+            ("@khushal", "no `/` after the owner"),
         ] {
             let error = parse(input).unwrap_err();
             assert!(

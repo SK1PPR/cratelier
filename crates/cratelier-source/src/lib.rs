@@ -2,12 +2,14 @@
 //! contents before `cratelier-core` ever parses or runs them.
 //!
 //! - [`embedded`]: built-in profiles compiled into the binary
+//! - [`registry`]: metadata about profiles published elsewhere
 //!
-//! Planned (see `docs/ROADMAP.md`):
-//! - `git`: pinned-ref fetch for remote/community templates
-//! - `cache`: local cache directory, checksum verification before use
+//! Planned (see `docs/PLAN.md`, Step 6):
+//! - `git`: pinned-revision fetch for published profiles
+//! - `cache`: local cache directory, digest verification before use
 
 pub mod embedded;
+pub mod registry;
 
 mod reference;
 

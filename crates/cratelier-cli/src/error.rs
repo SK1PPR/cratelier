@@ -58,6 +58,13 @@ pub enum CliError {
 
     /// One or more profiles failed validation.
     ProfileInvalid { profiles: Vec<String> },
+
+    /// The registry index could not be used.
+    Registry(cratelier_source::registry::RegistryError),
+
+    /// There is no index to read: nothing cached, and fetching is not
+    /// implemented yet.
+    RegistryUnavailable { base: String, cache: PathBuf },
 }
 
 impl CliError {
@@ -85,6 +92,10 @@ impl CliError {
             CliError::NotAProfileDirectory(_) => {
                 vec!["a profile directory contains a profile.toml".into()]
             }
+            CliError::RegistryUnavailable { .. } => vec![
+                "set CRATELIER_REGISTRY to a local index while fetching is unimplemented".into(),
+                "`cratelier profile list` works offline, from the built-in profiles".into(),
+            ],
             _ => Vec::new(),
         }
     }
@@ -137,6 +148,12 @@ impl std::fmt::Display for CliError {
                     profiles.join(", ")
                 )
             }
+            CliError::Registry(e) => write!(f, "{e}"),
+            CliError::RegistryUnavailable { base, cache } => write!(
+                f,
+                "no registry index available for {base} (nothing cached at {})",
+                cache.display()
+            ),
             CliError::DriftFound { drift } => {
                 writeln!(f, "{} file(s) differ from the template:", drift.len())?;
                 for line in drift {
@@ -153,6 +170,12 @@ impl std::error::Error for CliError {}
 impl From<cratelier_source::ResolveError> for CliError {
     fn from(e: cratelier_source::ResolveError) -> Self {
         CliError::Resolve(e)
+    }
+}
+
+impl From<cratelier_source::registry::RegistryError> for CliError {
+    fn from(e: cratelier_source::registry::RegistryError) -> Self {
+        CliError::Registry(e)
     }
 }
 

@@ -6,6 +6,7 @@ pub mod doctor;
 pub mod new;
 pub mod profile_list;
 pub mod profile_validate;
+pub mod search;
 pub mod verify;
 
 use std::collections::BTreeMap;

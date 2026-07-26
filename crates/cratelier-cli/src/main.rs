@@ -6,6 +6,7 @@ mod commands;
 mod error;
 mod profile_dir;
 mod project_dir;
+mod registry_client;
 
 use std::process::ExitCode;
 
@@ -36,6 +37,9 @@ enum Command {
 
     /// Show how a project has diverged from the template it came from.
     DiffTemplate(commands::diff_template::Args),
+
+    /// Search the registry for published profiles.
+    Search(commands::search::Args),
 }
 
 #[derive(Debug, Subcommand)]
@@ -57,6 +61,7 @@ fn main() -> ExitCode {
         Command::Verify(args) => commands::verify::run(args),
         Command::Doctor(args) => commands::doctor::run(args),
         Command::DiffTemplate(args) => commands::diff_template::run(args),
+        Command::Search(args) => commands::search::run(args),
     };
 
     match outcome {

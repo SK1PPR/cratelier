@@ -370,3 +370,124 @@ fn validate_with_nothing_to_check_says_what_to_pass() {
     assert!(!output.status.success());
     assert!(stderr(&output).contains("--all"));
 }
+
+/// A registry fixture on disk, and the environment pointing at it.
+fn fixture_registry(tag: &str) -> PathBuf {
+    let root = scratch(tag);
+    std::fs::create_dir_all(root.join("v1")).unwrap();
+    std::fs::write(
+        root.join("v1/index.json"),
+        r#"{
+          "generated_at": "2026-07-27T00:00:00Z",
+          "profiles": [
+            { "reference": "@khushal/rust/axum-service", "latest": "0.2.0",
+              "summary": "An HTTP service built on axum.",
+              "languages": ["rust"], "tags": ["web"],
+              "versions": [{ "version": "0.2.0", "git": "https://github.com/khushal/p",
+                "rev": "1111111111111111111111111111111111111111",
+                "path": "p", "digest": "sha256:aa",
+                "capabilities": { "network": true } }] },
+            { "reference": "@someone/python/fastapi", "latest": "1.0.0",
+              "summary": "A FastAPI application skeleton.",
+              "languages": ["python"], "tags": ["web"],
+              "versions": [{ "version": "1.0.0", "git": "https://github.com/someone/p",
+                "rev": "3333333333333333333333333333333333333333",
+                "path": "p", "digest": "sha256:cc" }] }
+          ]
+        }"#,
+    )
+    .unwrap();
+    root
+}
+
+fn run_with_registry(registry: &Path, args: &[&str]) -> Output {
+    Command::new(binary())
+        .args(args)
+        .env("CRATELIER_REGISTRY", registry)
+        .output()
+        .expect("cratelier should run")
+}
+
+#[test]
+fn search_finds_published_profiles_by_language() {
+    let registry = fixture_registry("search-lang");
+
+    let output = run_with_registry(&registry, &["search", "rust"]);
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    let report = stdout(&output);
+    assert!(report.contains("@khushal/rust/axum-service"), "{report}");
+    assert!(!report.contains("fastapi"), "{report}");
+
+    let _ = std::fs::remove_dir_all(&registry);
+}
+
+#[test]
+fn search_works_with_no_network_at_all() {
+    // Everything the registry client does for a local base is a file read;
+    // there is no code path here that could reach out.
+    let registry = fixture_registry("search-offline");
+
+    let output = run_with_registry(&registry, &["search", "web"]);
+
+    assert!(output.status.success());
+    assert!(stdout(&output).contains("2 profile(s)"));
+
+    let _ = std::fs::remove_dir_all(&registry);
+}
+
+#[test]
+fn search_says_where_its_answer_came_from() {
+    let registry = fixture_registry("search-origin");
+
+    let output = run_with_registry(&registry, &["search", "rust"]);
+
+    assert!(
+        stdout(&output).contains("index.json"),
+        "a stale answer must be attributable:\n{}",
+        stdout(&output)
+    );
+
+    let _ = std::fs::remove_dir_all(&registry);
+}
+
+#[test]
+fn verbose_search_shows_the_source_and_what_it_asks_for() {
+    let registry = fixture_registry("search-verbose");
+
+    let output = run_with_registry(&registry, &["search", "rust", "--verbose"]);
+
+    let report = stdout(&output);
+    assert!(
+        report.contains("1111111111111111111111111111111111111111"),
+        "{report}"
+    );
+    assert!(
+        report.contains("requests network access"),
+        "a profile's requested capabilities must be visible before use:\n{report}"
+    );
+
+    let _ = std::fs::remove_dir_all(&registry);
+}
+
+#[test]
+fn a_search_matching_nothing_points_at_the_built_in_profiles() {
+    let registry = fixture_registry("search-empty");
+
+    let output = run_with_registry(&registry, &["search", "cobol"]);
+
+    assert!(output.status.success(), "no matches is not an error");
+    assert!(stdout(&output).contains("profile list"));
+
+    let _ = std::fs::remove_dir_all(&registry);
+}
+
+#[test]
+fn an_unreachable_registry_fails_with_a_way_forward() {
+    let missing = scratch("no-registry");
+
+    let output = run_with_registry(&missing, &["search", "rust"]);
+
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("CRATELIER_REGISTRY"));
+}
