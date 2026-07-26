@@ -4,7 +4,7 @@
 //! runs on submission. A profile that fails here would generate broken
 //! projects for everyone who used it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use clap::Args as ClapArgs;
 use cratelier_core::{engine::Bundle, package, project};
@@ -88,11 +88,11 @@ fn validate_embedded(reference: &str, show_digest: bool) -> Result<bool> {
 }
 
 /// Validate a profile directory on disk — the path a profile author takes.
-fn validate_directory(path: &PathBuf, show_digest: bool) -> Result {
+fn validate_directory(path: &Path, show_digest: bool) -> Result {
     let files = profile_dir::read(path)?;
     let manifest = files
         .get("profile.toml")
-        .ok_or_else(|| CliError::NotAProfileDirectory(path.clone()))?;
+        .ok_or_else(|| CliError::NotAProfileDirectory(path.to_path_buf()))?;
 
     let profile = project::parse(manifest).map_err(|error| CliError::MalformedRecord {
         path: path.join("profile.toml"),
