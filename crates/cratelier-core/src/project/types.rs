@@ -25,6 +25,20 @@ pub enum FieldType {
     /// A relative path with no `..` traversal.
     Path,
 
+    /// Free-form text, e.g. a description or a build target triple.
+    ///
+    /// Use this when a value has no structure worth enforcing. Declaring
+    /// such a value as some other type to get *any* validation — a build
+    /// target as a `path`, say — checks the wrong property and rejects
+    /// legitimate values.
+    ///
+    /// ```toml
+    /// [variables.summary]
+    /// type = "text"
+    /// max_length = 100
+    /// ```
+    Text { max_length: Option<usize> },
+
     /// One of a closed set of allowed strings:
     ///
     /// ```toml
@@ -44,6 +58,7 @@ pub fn validate(variable_name: &str, kind: &FieldType, value: &str) -> Result<()
         FieldType::PascalCase => validate_pascal_case(value),
         FieldType::Semver => validate_semver(value),
         FieldType::Path => validate_path(value),
+        FieldType::Text { max_length } => validate_text(value, *max_length),
         FieldType::Choice { one_of } => validate_choice(value, one_of),
     };
 
@@ -130,6 +145,22 @@ fn validate_path(value: &str) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+fn validate_text(value: &str, max_length: Option<usize>) -> Result<(), String> {
+    // Control characters would corrupt whatever file the value is spliced
+    // into, and a newline in a TOML description or a Cargo `description`
+    // is a syntax error rather than a formatting choice.
+    if value.chars().any(|c| c.is_control()) {
+        return Err("must not contain control characters or newlines".to_string());
+    }
+
+    match max_length {
+        Some(max) if value.chars().count() > max => {
+            Err(format!("must be at most {max} characters"))
+        }
+        _ => Ok(()),
+    }
 }
 
 fn validate_choice(value: &str, one_of: &[String]) -> Result<(), String> {

@@ -176,6 +176,13 @@ fn synthesize_vars(specs: &BTreeMap<String, VariableSpec>) -> (Vars, Vec<Finding
     let mut findings = Vec::new();
 
     for (name, spec) in specs {
+        // A declared default is more representative than an invented
+        // value: it is what most users will actually generate with.
+        if let Some(default) = &spec.default {
+            vars.insert(name.clone(), default.clone());
+            continue;
+        }
+
         match synthesize(&spec.kind) {
             Some(value) => {
                 vars.insert(name.clone(), value);
@@ -199,6 +206,13 @@ fn synthesize(kind: &FieldType) -> Option<String> {
         FieldType::PascalCase => "ValidationSubject".to_string(),
         FieldType::Semver => "1.0.0".to_string(),
         FieldType::Path => "validation/subject".to_string(),
+        FieldType::Text { max_length } => {
+            let value = "validation subject";
+            match max_length {
+                Some(max) => value.chars().take(*max).collect(),
+                None => value.to_string(),
+            }
+        }
         // The first choice rather than an invented one: a profile usually
         // branches on these, and the first is conventionally the default.
         FieldType::Choice { one_of } => one_of.first()?.clone(),
@@ -318,6 +332,8 @@ mod tests {
             VariableSpec {
                 kind: FieldType::Choice { one_of: Vec::new() },
                 required: true,
+                default: None,
+                description: None,
             },
         )]);
 

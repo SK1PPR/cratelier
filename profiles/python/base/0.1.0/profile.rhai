@@ -32,7 +32,7 @@ fn gha(expression) {
 fn generate(vars) {
     let name = vars.project_name;
     let pkg = snake_ident(name);
-    let python = default_to(vars.python_version, "3.11");
+    let python = vars.python_version;
     let profile_ref = default_to(vars.profile_ref, "python/base@0.1.0");
     let summary = default_to(vars.summary, "A Python project.");
     let project_extra = default_to(vars.project_extra, "");

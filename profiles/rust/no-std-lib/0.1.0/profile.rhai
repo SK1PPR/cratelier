@@ -7,7 +7,7 @@
 
 fn generate(vars) {
     let name = vars.project_name;
-    let target = default_to(vars.no_std_target, "thumbv7em-none-eabihf");
+    let target = vars.no_std_target;
 
     vars.profile_ref = "rust/no-std-lib@0.1.0";
     vars.summary = "A no_std Rust library.";
@@ -23,11 +23,6 @@ alloc = []
 
     write_lib(name);
     write_no_std_workflow(target);
-}
-
-/// The value, or `fallback` when the variable was not supplied.
-fn default_to(value, fallback) {
-    if type_of(value) == "()" { fallback } else { value }
 }
 
 /// A markdown code fence.

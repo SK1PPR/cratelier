@@ -113,3 +113,104 @@ fn a_language_that_could_not_be_a_directory_name_is_rejected() {
     let error = project::parse(raw).unwrap_err().to_string();
     assert!(error.contains("Not A Language"), "{error}");
 }
+
+#[test]
+fn a_profile_written_for_a_newer_schema_is_refused() {
+    // Parsing it as v1 would not fail — it would generate something subtly
+    // wrong, and the person to notice would be whoever ran it.
+    let raw = r#"
+        format_version = 2
+        language = "rust"
+        name = "future"
+        template_version = "0.1.0"
+        [verification]
+    "#;
+
+    let error = project::parse(raw).unwrap_err().to_string();
+    assert!(error.contains("format_version 2"), "{error}");
+    assert!(error.contains("upgrade cratelier"), "{error}");
+}
+
+#[test]
+fn a_text_variable_parses_with_and_without_a_length_bound() {
+    let raw = r#"
+        format_version = 1
+        language = "rust"
+        name = "texty"
+        template_version = "0.1.0"
+
+        [variables.summary]
+        type = "text"
+
+        [variables.target]
+        type = "text"
+        max_length = 60
+
+        [verification]
+    "#;
+
+    let profile = project::parse(raw).unwrap();
+    assert_eq!(profile.variables.len(), 2);
+}
+
+#[test]
+fn a_variable_can_declare_a_default_and_a_description() {
+    let raw = r#"
+        format_version = 1
+        language = "rust"
+        name = "defaulted"
+        template_version = "0.1.0"
+
+        [variables.edition]
+        type = "choice"
+        one_of = ["2021", "2024"]
+        default = "2024"
+        description = "The Rust edition."
+
+        [verification]
+    "#;
+
+    let profile = project::parse(raw).unwrap();
+    let edition = &profile.variables["edition"];
+
+    assert_eq!(edition.default.as_deref(), Some("2024"));
+    assert_eq!(edition.description.as_deref(), Some("The Rust edition."));
+}
+
+#[test]
+fn a_default_that_violates_its_own_type_is_the_authors_problem_not_the_users() {
+    let raw = r#"
+        format_version = 1
+        language = "rust"
+        name = "broken"
+        template_version = "0.1.0"
+
+        [variables.project_name]
+        type = "kebab-case"
+        default = "Not Kebab"
+
+        [verification]
+    "#;
+
+    let error = project::parse(raw).unwrap_err().to_string();
+    assert!(error.contains("project_name"), "{error}");
+}
+
+#[test]
+fn a_default_outside_a_choice_is_refused() {
+    let raw = r#"
+        format_version = 1
+        language = "rust"
+        name = "broken"
+        template_version = "0.1.0"
+
+        [variables.edition]
+        type = "choice"
+        one_of = ["2021", "2024"]
+        default = "1999"
+
+        [verification]
+    "#;
+
+    assert!(project::parse(raw).is_err());
+}

@@ -11,6 +11,7 @@ use cratelier_core::{
     engine::{Bundle, run_generate},
     fs::InMemorySink,
     project,
+    verify::apply_defaults,
 };
 
 const BASE_SCRIPT: &str = include_str!("../../../profiles/rust/base/0.1.0/profile.rhai");
@@ -29,9 +30,15 @@ fn vars(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         .collect()
 }
 
+/// Generate the way the CLI does: declared defaults filled in first, so a
+/// hook always sees every variable the profile declares.
 fn generate(pairs: &[(&str, &str)]) -> InMemorySink {
+    let profile = project::parse(MANIFEST).expect("fixture should parse");
+    let mut values = vars(pairs);
+    apply_defaults(profile.variables.iter(), &mut values);
+
     let mut sink = InMemorySink::new();
-    run_generate(&chain(), &vars(pairs), &mut sink).expect("rust/cli should generate");
+    run_generate(&chain(), &values, &mut sink).expect("rust/cli should generate");
     sink
 }
 

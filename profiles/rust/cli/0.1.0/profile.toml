@@ -8,13 +8,16 @@ extends = "rust/base@0.1.0"
 type = "kebab-case"
 required = true
 
-# Optional: the script falls back to a sensible default when unset.
 [variables.edition]
 type = "choice"
 one_of = ["2018", "2021", "2024"]
+default = "2024"
+description = "The Rust edition the workspace uses."
 
 [variables.msrv]
 type = "semver"
+default = "1.85.0"
+description = "The oldest Rust version CI builds against."
 
 [verification]
 required_files = [

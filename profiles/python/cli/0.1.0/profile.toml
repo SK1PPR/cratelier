@@ -11,6 +11,8 @@ required = true
 [variables.python_version]
 type = "choice"
 one_of = ["3.9", "3.10", "3.11", "3.12", "3.13"]
+default = "3.11"
+description = "The oldest interpreter this project supports."
 
 [verification]
 required_files = [

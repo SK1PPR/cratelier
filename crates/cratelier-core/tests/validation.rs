@@ -144,3 +144,50 @@ fn validation_error_carries_the_variable_name() {
         validate("project_name", &FieldType::KebabCase, "Invalid Name").expect_err("should fail");
     assert_eq!(err.variable_name, "project_name");
 }
+
+#[test]
+fn text_accepts_anything_without_control_characters() {
+    let kind = FieldType::Text { max_length: None };
+
+    for value in [
+        "thumbv7em-none-eabihf",
+        "A one-line summary, with punctuation!",
+        "",
+    ] {
+        assert!(validate("summary", &kind, value).is_ok(), "{value:?}");
+    }
+}
+
+#[test]
+fn text_rejects_newlines_and_control_characters() {
+    let kind = FieldType::Text { max_length: None };
+
+    // A newline spliced into a TOML description is a syntax error, not a
+    // formatting choice.
+    for value in ["two\nlines", "tab\there", "bell\u{7}"] {
+        let error = validate("summary", &kind, value).unwrap_err();
+        assert!(error.error_message.contains("control"), "{value:?}");
+    }
+}
+
+#[test]
+fn text_enforces_a_declared_length_bound() {
+    let kind = FieldType::Text {
+        max_length: Some(5),
+    };
+
+    assert!(validate("summary", &kind, "12345").is_ok());
+
+    let error = validate("summary", &kind, "123456").unwrap_err();
+    assert!(error.error_message.contains("at most 5"));
+}
+
+#[test]
+fn a_length_bound_counts_characters_not_bytes() {
+    let kind = FieldType::Text {
+        max_length: Some(3),
+    };
+
+    // Three characters, more than three bytes.
+    assert!(validate("summary", &kind, "héé").is_ok());
+}

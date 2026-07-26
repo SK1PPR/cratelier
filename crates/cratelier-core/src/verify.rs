@@ -80,6 +80,26 @@ pub fn drift(expected: &InMemorySink, mut read: impl FnMut(&Path) -> Option<Stri
     drifted
 }
 
+/// Fill in the defaults a profile declares for variables the user did not
+/// supply.
+///
+/// Runs before validation, so a variable that is `required` but has a
+/// default is satisfied by it. Apply this once, before generation — a
+/// second run with different values would make `diff-template` report
+/// drift that is not there.
+pub fn apply_defaults<'a>(
+    specs: impl IntoIterator<Item = (&'a String, &'a VariableSpec)>,
+    values: &mut Vars,
+) {
+    for (name, spec) in specs {
+        if let Some(default) = &spec.default
+            && !values.contains_key(name.as_str())
+        {
+            values.insert(name.clone(), default.clone());
+        }
+    }
+}
+
 /// Check supplied values against the variables a profile chain declares.
 ///
 /// Reports every problem rather than the first: a user fixing three typos
@@ -98,7 +118,10 @@ pub fn validate_values<'a>(
                     errors.push(error);
                 }
             }
-            None if spec.required => errors.push(ValidationError {
+            // `must_be_supplied` rather than `required`: a required
+            // variable with a default is satisfied by that default, which
+            // `apply_defaults` will have put in place already.
+            None if spec.must_be_supplied() => errors.push(ValidationError {
                 variable_name: (*name).clone(),
                 error_message: "is required but was not supplied".to_string(),
             }),
@@ -124,7 +147,19 @@ mod tests {
     use crate::{fs::OutputSink, project::FieldType};
 
     fn spec(kind: FieldType, required: bool) -> VariableSpec {
-        VariableSpec { kind, required }
+        VariableSpec {
+            kind,
+            required,
+            default: None,
+            description: None,
+        }
+    }
+
+    fn with_default(kind: FieldType, required: bool, default: &str) -> VariableSpec {
+        VariableSpec {
+            default: Some(default.to_string()),
+            ..spec(kind, required)
+        }
     }
 
     fn values(pairs: &[(&str, &str)]) -> Vars {
@@ -271,5 +306,106 @@ mod tests {
 
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].variable_name, "typo");
+    }
+}
+
+#[cfg(test)]
+mod default_tests {
+    use super::*;
+    use crate::project::FieldType;
+
+    fn specs(pairs: Vec<(&str, VariableSpec)>) -> BTreeMap<String, VariableSpec> {
+        pairs
+            .into_iter()
+            .map(|(name, spec)| (name.to_string(), spec))
+            .collect()
+    }
+
+    fn spec(kind: FieldType, required: bool, default: Option<&str>) -> VariableSpec {
+        VariableSpec {
+            kind,
+            required,
+            default: default.map(String::from),
+            description: None,
+        }
+    }
+
+    fn values(pairs: &[(&str, &str)]) -> Vars {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn a_declared_default_fills_in_a_variable_the_user_omitted() {
+        let specs = specs(vec![(
+            "edition",
+            spec(FieldType::Text { max_length: None }, false, Some("2024")),
+        )]);
+        let mut vars = values(&[]);
+
+        apply_defaults(specs.iter(), &mut vars);
+
+        assert_eq!(vars["edition"], "2024");
+    }
+
+    #[test]
+    fn a_supplied_value_wins_over_the_default() {
+        let specs = specs(vec![(
+            "edition",
+            spec(FieldType::Text { max_length: None }, false, Some("2024")),
+        )]);
+        let mut vars = values(&[("edition", "2021")]);
+
+        apply_defaults(specs.iter(), &mut vars);
+
+        assert_eq!(vars["edition"], "2021");
+    }
+
+    #[test]
+    fn applying_defaults_twice_changes_nothing() {
+        // `diff-template` regenerates from recorded values; if defaults
+        // were applied differently on the second run it would report drift
+        // that does not exist.
+        let specs = specs(vec![(
+            "edition",
+            spec(FieldType::Text { max_length: None }, false, Some("2024")),
+        )]);
+        let mut vars = values(&[]);
+
+        apply_defaults(specs.iter(), &mut vars);
+        let once = vars.clone();
+        apply_defaults(specs.iter(), &mut vars);
+
+        assert_eq!(once, vars);
+    }
+
+    #[test]
+    fn a_required_variable_with_a_default_need_not_be_supplied() {
+        let specs = specs(vec![(
+            "edition",
+            spec(FieldType::Text { max_length: None }, true, Some("2024")),
+        )]);
+        let mut vars = values(&[]);
+
+        apply_defaults(specs.iter(), &mut vars);
+
+        assert!(validate_values(specs.iter(), &vars).is_empty());
+    }
+
+    #[test]
+    fn a_required_variable_without_a_default_still_must_be_supplied() {
+        let specs = specs(vec![(
+            "project_name",
+            spec(FieldType::KebabCase, true, None),
+        )]);
+        let mut vars = values(&[]);
+
+        apply_defaults(specs.iter(), &mut vars);
+
+        let errors = validate_values(specs.iter(), &vars);
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].variable_name, "project_name");
     }
 }

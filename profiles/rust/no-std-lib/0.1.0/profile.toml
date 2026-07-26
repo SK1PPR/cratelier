@@ -11,14 +11,19 @@ required = true
 [variables.edition]
 type = "choice"
 one_of = ["2018", "2021", "2024"]
+default = "2024"
+description = "The Rust edition the workspace uses."
 
 [variables.msrv]
 type = "semver"
+default = "1.85.0"
+description = "The oldest Rust version CI builds against."
 
-# The bare-metal target CI builds against to prove the crate really is
-# no_std. Override it for a different architecture.
 [variables.no_std_target]
-type = "path"
+type = "text"
+max_length = 60
+default = "thumbv7em-none-eabihf"
+description = "The bare-metal target CI builds against, proving the crate is really no_std."
 
 [verification]
 required_files = [

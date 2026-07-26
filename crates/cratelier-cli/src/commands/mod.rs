@@ -11,7 +11,10 @@ pub mod verify;
 
 use std::collections::BTreeMap;
 
-use cratelier_core::{engine::Vars, verify::validate_values};
+use cratelier_core::{
+    engine::Vars,
+    verify::{apply_defaults, validate_values},
+};
 use cratelier_source::{Resolved, embedded};
 
 use crate::error::{CliError, Result};
@@ -35,10 +38,18 @@ pub fn parse_vars(raw: &[String]) -> Result<Vars> {
     Ok(vars)
 }
 
-/// Check values against everything the chain declares, failing with every
-/// problem at once rather than the first.
-pub fn check_vars(chain: &[Resolved], vars: &Vars) -> Result {
+/// Fill in declared defaults, then check what results against everything
+/// the chain declares — failing with every problem at once rather than the
+/// first.
+///
+/// Defaults are applied to the map that is then recorded in the generated
+/// project's provenance, so regenerating it later produces the same thing
+/// rather than picking up a default that has since changed.
+pub fn prepare_vars(chain: &[Resolved], vars: &mut Vars) -> Result {
     let specs = embedded::merged_variables(chain);
+
+    apply_defaults(specs.iter().map(|(name, spec)| (name, *spec)), vars);
+
     let errors = validate_values(specs.iter().map(|(name, spec)| (name, *spec)), vars);
 
     if errors.is_empty() {
@@ -83,9 +94,9 @@ mod tests {
     #[test]
     fn a_chain_rejects_values_it_does_not_declare() {
         let chain = embedded::resolve_chain("rust/cli@0.1.0").unwrap();
-        let vars = parse_vars(&["project_name=my-tool".into(), "nope=1".into()]).unwrap();
+        let mut vars = parse_vars(&["project_name=my-tool".into(), "nope=1".into()]).unwrap();
 
-        let error = check_vars(&chain, &vars).unwrap_err();
+        let error = prepare_vars(&chain, &mut vars).unwrap_err();
 
         assert!(error.to_string().contains("nope"));
     }
@@ -93,8 +104,19 @@ mod tests {
     #[test]
     fn a_chain_accepts_the_variables_its_parent_declares() {
         let chain = embedded::resolve_chain("rust/cli@0.1.0").unwrap();
-        let vars = parse_vars(&["project_name=my-tool".into(), "edition=2021".into()]).unwrap();
+        let mut vars = parse_vars(&["project_name=my-tool".into(), "edition=2021".into()]).unwrap();
 
-        assert!(check_vars(&chain, &vars).is_ok());
+        assert!(prepare_vars(&chain, &mut vars).is_ok());
+    }
+
+    #[test]
+    fn declared_defaults_are_filled_in_before_generation() {
+        let chain = embedded::resolve_chain("rust/cli@0.1.0").unwrap();
+        let mut vars = parse_vars(&["project_name=my-tool".into()]).unwrap();
+
+        prepare_vars(&chain, &mut vars).unwrap();
+
+        assert_eq!(vars["edition"], "2024", "the profile declares this default");
+        assert!(vars.contains_key("msrv"));
     }
 }

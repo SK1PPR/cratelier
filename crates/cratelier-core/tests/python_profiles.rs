@@ -11,6 +11,7 @@ use cratelier_core::{
     engine::{Bundle, run_generate},
     fs::InMemorySink,
     project::{self, Profile},
+    verify::apply_defaults,
 };
 
 const BASE_SCRIPT: &str = include_str!("../../../profiles/python/base/0.1.0/profile.rhai");
@@ -37,10 +38,15 @@ fn vars(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 fn generate(child: (&str, &str), pairs: &[(&str, &str)]) -> (Profile, InMemorySink) {
     let profile = project::parse(child.0).expect("child profile.toml should parse");
 
+    // The CLI fills in declared defaults before running a hook; do the same
+    // here, or every optional variable arrives empty.
+    let mut values = vars(pairs);
+    apply_defaults(profile.variables.iter(), &mut values);
+
     let mut sink = InMemorySink::new();
     run_generate(
         &[Bundle::new(BASE_SCRIPT), Bundle::new(child.1)],
-        &vars(pairs),
+        &values,
         &mut sink,
     )
     .expect("child should generate on top of python/base");

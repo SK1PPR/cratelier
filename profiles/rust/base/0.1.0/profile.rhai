@@ -24,8 +24,10 @@ fn default_to(value, fallback) {
 
 fn generate(vars) {
     let name = vars.project_name;
-    let edition = default_to(vars.edition, "2024");
-    let msrv = default_to(vars.msrv, "1.85.0");
+    // edition and msrv are declared variables with defaults, so they are
+    // always present by the time a hook runs.
+    let edition = vars.edition;
+    let msrv = vars.msrv;
     let profile_ref = default_to(vars.profile_ref, "rust/base@0.1.0");
     let summary = default_to(vars.summary, "A Rust project.");
     let crate_kind = default_to(vars.crate_kind, "lib");

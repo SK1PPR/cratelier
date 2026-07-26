@@ -43,11 +43,22 @@ pub struct Profile {
     pub script: Option<ScriptSpec>,
 }
 
+/// The `format_version` this build of cratelier understands.
+///
+/// Bump this only for a change that older binaries would misread rather
+/// than merely miss — a field whose meaning changed, not one that was
+/// added. Additive fields are why the schema has `#[serde(default)]`
+/// everywhere.
+pub const FORMAT_VERSION: u32 = 1;
+
 /// Failure to parse a `profile.toml` file into a [`Profile`].
 #[derive(Debug)]
 pub enum ParseError {
     Toml(toml::de::Error),
     InvalidVariable(ValidationError),
+
+    /// The profile was written for a different schema.
+    UnsupportedFormatVersion(u32),
 }
 
 #[derive(Debug)]
@@ -71,6 +82,10 @@ impl std::fmt::Display for ParseError {
         match self {
             ParseError::Toml(e) => write!(f, "invalid profile.toml: {e}"),
             ParseError::InvalidVariable(e) => write!(f, "invalid variable: {e}"),
+            ParseError::UnsupportedFormatVersion(found) => write!(
+                f,
+                "profile.toml declares format_version {found}, but this cratelier understands {FORMAT_VERSION} — upgrade cratelier"
+            ),
         }
     }
 }
@@ -85,7 +100,26 @@ impl From<toml::de::Error> for ParseError {
 
 /// Parse raw `profile.toml` text into a [`Profile`].
 pub fn parse(raw: &str) -> Result<Profile, ParseError> {
-    Ok(toml::from_str(raw)?)
+    let profile: Profile = toml::from_str(raw)?;
+
+    // Checked rather than ignored: a future schema parsing as this one
+    // would not fail, it would generate something subtly wrong, and the
+    // person to notice would be whoever ran it rather than whoever wrote
+    // it.
+    if profile.format_version != FORMAT_VERSION {
+        return Err(ParseError::UnsupportedFormatVersion(profile.format_version));
+    }
+
+    // A default the profile itself declares has to satisfy the type the
+    // profile itself declared. Catching it here makes it the author's
+    // problem, at `profile validate` time.
+    for (name, spec) in &profile.variables {
+        if let Some(default) = &spec.default {
+            validate(name, &spec.kind, default).map_err(ParseError::InvalidVariable)?;
+        }
+    }
+
+    Ok(profile)
 }
 
 /// What a generated project records about where it came from — the

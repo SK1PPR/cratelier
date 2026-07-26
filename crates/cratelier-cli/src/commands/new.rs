@@ -10,7 +10,7 @@ use cratelier_core::{
 use cratelier_source::embedded;
 
 use crate::{
-    commands::{check_vars, parse_vars},
+    commands::{parse_vars, prepare_vars},
     error::{CliError, Result},
     project_dir,
 };
@@ -46,7 +46,7 @@ pub fn run(args: Args) -> Result {
     // The positional name is the one variable every profile has, so it is
     // an argument rather than another `--var`.
     vars.insert("project_name".to_string(), args.name.clone());
-    check_vars(&chain, &vars)?;
+    prepare_vars(&chain, &mut vars)?;
 
     // Generate into memory first: a profile that fails halfway should not
     // leave a half-written directory behind, and it lets --dry-run take the
