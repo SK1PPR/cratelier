@@ -86,7 +86,28 @@ pub fn run(args: Args) -> Result {
         leaf.reference,
         staged.len()
     );
-    println!("Next: cd {} && cargo test", target.display());
+    println!("Next: cd {}", target.display());
+    for line in next_steps(leaf.profile.language.as_str()) {
+        println!("      {line}");
+    }
 
     Ok(())
+}
+
+/// What to run next, in the terms of the ecosystem that was generated.
+///
+/// An unknown language gets the honest answer rather than a guess: the
+/// generated README is written by the profile and knows what its own
+/// project needs.
+fn next_steps(language: &str) -> Vec<&'static str> {
+    match language {
+        "rust" => vec!["cargo test"],
+        "python" => vec![
+            "python -m venv .venv && source .venv/bin/activate",
+            "pip install -e \".[dev]\" && python -m pytest",
+        ],
+        "node" => vec!["npm install && npm test"],
+        "go" => vec!["go test ./..."],
+        _ => vec!["see README.md"],
+    }
 }

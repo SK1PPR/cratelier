@@ -51,6 +51,9 @@ fn profile_list_names_every_embedded_profile() {
         "rust/daemon@0.1.0",
         "rust/no-std-lib@0.1.0",
         "rust/public-lib@0.1.0",
+        "python/base@0.1.0",
+        "python/cli@0.1.0",
+        "python/lib@0.1.0",
     ] {
         assert!(listing.contains(expected), "{expected} missing:\n{listing}");
     }
@@ -247,6 +250,8 @@ fn verify_refuses_a_directory_it_did_not_generate() {
 #[test]
 fn every_profile_generates_a_tree_that_verifies() {
     for profile in [
+        "python/cli",
+        "python/lib",
         "rust/cli",
         "rust/daemon",
         "rust/public-lib",
@@ -270,7 +275,13 @@ fn every_profile_generates_a_tree_that_verifies() {
             stderr(&verified)
         );
 
-        assert!(Path::new(path).join("crates/my-thing").is_dir());
+        // Rust puts the code under crates/, Python under src/ — the
+        // command works the same either way.
+        let root = Path::new(path);
+        assert!(
+            root.join("crates/my-thing").is_dir() || root.join("src/my_thing").is_dir(),
+            "{profile}: generated no source directory"
+        );
 
         let _ = std::fs::remove_dir_all(&target);
     }
