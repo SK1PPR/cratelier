@@ -1,0 +1,82 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  test:
+    name: format, lint, test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+      - run: cargo test --workspace --all-features
+
+  profiles:
+    name: profiles generate what they promise
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # The same check the registry runs on a submission. A profile that
+      # fails here would generate projects that fail `cratelier verify`.
+      - run: cargo run -p cratelier -- profile validate --all
+
+  generated-rust:
+    name: generated rust projects build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [rust/cli, rust/daemon, rust/public-lib, rust/no-std-lib]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      # Generating a project that does not compile is the failure mode the
+      # unit tests cannot catch: they assert on strings, not on rustc.
+      - run: cargo run -p cratelier -- new my-thing --profile ${{ matrix.profile }} --path /tmp/generated
+      - run: cargo fmt --all --check
+        working-directory: /tmp/generated
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+        working-directory: /tmp/generated
+      - run: cargo test --workspace
+        working-directory: /tmp/generated
+
+  generated-python:
+    name: generated python projects run
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [python/lib, python/cli]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo run -p cratelier -- new my-thing --profile ${{ matrix.profile }} --path /tmp/generated
+      - run: pip install -e ".[dev]"
+        working-directory: /tmp/generated
+      - run: ruff check .
+        working-directory: /tmp/generated
+      - run: ruff format --check .
+        working-directory: /tmp/generated
+      - run: python -m pytest
+        working-directory: /tmp/generated

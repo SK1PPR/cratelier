@@ -1,0 +1,112 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-14
+          - target: x86_64-apple-darwin
+            os: macos-13
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+
+      - name: build
+        run: cargo build --release --locked -p cratelier --target ${{ matrix.target }}
+
+      # The archive name is what the Homebrew formula asks for, so it has to
+      # be exactly this shape: cratelier-<version>-<target>.tar.gz
+      - name: package
+        id: package
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          archive="cratelier-${version}-${{ matrix.target }}.tar.gz"
+          staging="$(mktemp -d)"
+
+          cp "target/${{ matrix.target }}/release/cratelier" "$staging/"
+          cp README.md LICENSE-MIT LICENSE-APACHE "$staging/" 2>/dev/null || true
+          tar -czf "$archive" -C "$staging" .
+
+          # shasum is present on both macOS and Ubuntu runners; sha256sum
+          # is not on macOS.
+          shasum -a 256 "$archive" > "$archive.sha256"
+
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            ${{ steps.package.outputs.archive }}
+            ${{ steps.package.outputs.archive }}.sha256
+
+  publish:
+    name: publish release and update the tap
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            artifacts/*
+
+      - name: render the homebrew formula
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          ./packaging/homebrew/render-formula.sh \
+            "$version" \
+            "${{ github.server_url }}/${{ github.repository }}" \
+            artifacts \
+            > cratelier.rb
+          cat cratelier.rb
+
+      # The tap is a separate repository, so this needs a token with write
+      # access to it — a repository secret, not the default GITHUB_TOKEN,
+      # which is scoped to this repository alone.
+      - name: push the formula to the tap
+        if: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository_owner }}/homebrew-cratelier.git" tap
+          mkdir -p tap/Formula
+          cp cratelier.rb tap/Formula/cratelier.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Formula/cratelier.rb
+          git commit -m "cratelier ${version}"
+          git push
