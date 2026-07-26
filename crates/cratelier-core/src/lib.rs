@@ -4,6 +4,7 @@
 //! - [`project`]: `profile.toml` schema, parsing, and variable validation
 //! - [`engine`]: Rhai `Engine`, host functions, hook dispatch
 //! - [`fs`]: `OutputSink` trait and its in-memory/real-filesystem impls
+//! - [`package`]: validating a profile, and the digest that identifies it
 //! - [`stdlib`]: licences, `.gitignore`, and the other files every project
 //!   needs, so profiles do not each carry their own copy
 //! - [`vars`]: derived variables (`snake_ident` and friends)
@@ -13,6 +14,7 @@
 
 pub mod engine;
 pub mod fs;
+pub mod package;
 pub mod project;
 pub mod stdlib;
 pub mod vars;

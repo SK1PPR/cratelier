@@ -4,6 +4,7 @@
 
 mod commands;
 mod error;
+mod profile_dir;
 mod project_dir;
 
 use std::process::ExitCode;
@@ -41,6 +42,9 @@ enum Command {
 enum ProfileCommand {
     /// List the available profiles.
     List,
+
+    /// Check that a profile generates what it promises.
+    Validate(commands::profile_validate::Args),
 }
 
 fn main() -> ExitCode {
@@ -49,6 +53,7 @@ fn main() -> ExitCode {
     let outcome = match cli.command {
         Command::New(args) => commands::new::run(args),
         Command::Profile(ProfileCommand::List) => commands::profile_list::run(),
+        Command::Profile(ProfileCommand::Validate(args)) => commands::profile_validate::run(args),
         Command::Verify(args) => commands::verify::run(args),
         Command::Doctor(args) => commands::doctor::run(args),
         Command::DiffTemplate(args) => commands::diff_template::run(args),

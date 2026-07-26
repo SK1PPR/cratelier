@@ -286,3 +286,87 @@ fn every_profile_generates_a_tree_that_verifies() {
         let _ = std::fs::remove_dir_all(&target);
     }
 }
+
+#[test]
+fn every_embedded_profile_validates() {
+    // The check the registry will run on submission, run against what
+    // ships in the binary. If this fails, some profile promises a file it
+    // does not write, and every project generated from it fails `verify`.
+    let output = run(&["profile", "validate", "--all"]);
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    let report = stdout(&output);
+    assert!(report.contains("rust/cli@0.1.0: ok"), "{report}");
+    assert!(report.contains("python/lib@0.1.0: ok"), "{report}");
+}
+
+#[test]
+fn validation_reports_a_promise_a_profile_does_not_keep() {
+    let target = scratch("bad-profile");
+    std::fs::create_dir_all(&target).unwrap();
+    std::fs::write(
+        target.join("profile.toml"),
+        r#"
+format_version = 1
+language = "rust"
+name = "broken"
+template_version = "0.1.0"
+[verification]
+required_files = ["README.md", "NEVER-WRITTEN.md"]
+[script]
+entrypoint = "profile.rhai"
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        target.join("profile.rhai"),
+        r#"fn generate(vars) { write_file("README.md", "x"); }"#,
+    )
+    .unwrap();
+
+    let output = run(&["profile", "validate", target.to_str().unwrap()]);
+
+    assert!(!output.status.success());
+    assert!(
+        stdout(&output).contains("NEVER-WRITTEN.md"),
+        "should name the unkept promise:\n{}",
+        stdout(&output)
+    );
+
+    let _ = std::fs::remove_dir_all(&target);
+}
+
+#[test]
+fn a_directory_that_is_not_a_profile_says_so() {
+    let target = scratch("not-a-profile");
+    std::fs::create_dir_all(&target).unwrap();
+
+    let output = run(&["profile", "validate", target.to_str().unwrap()]);
+
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("profile.toml"));
+
+    let _ = std::fs::remove_dir_all(&target);
+}
+
+#[test]
+fn a_profiles_digest_depends_only_on_its_content() {
+    let first = run(&["profile", "validate", "--profile", "rust/cli", "--digest"]);
+    let second = run(&["profile", "validate", "--profile", "rust/cli", "--digest"]);
+
+    assert!(first.status.success());
+    assert_eq!(
+        stdout(&first),
+        stdout(&second),
+        "the same profile must digest identically across runs"
+    );
+    assert!(stdout(&first).contains("sha256:"));
+}
+
+#[test]
+fn validate_with_nothing_to_check_says_what_to_pass() {
+    let output = run(&["profile", "validate"]);
+
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("--all"));
+}

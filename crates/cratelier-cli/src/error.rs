@@ -46,6 +46,18 @@ pub enum CliError {
 
     /// The project has drifted from its template.
     DriftFound { drift: Vec<String> },
+
+    /// `profile validate` was given nothing to check.
+    NothingToValidate,
+
+    /// A directory was expected to hold a profile and does not.
+    NotAProfileDirectory(PathBuf),
+
+    /// A profile declares a script its directory does not contain.
+    MissingProfileScript { path: PathBuf, entrypoint: String },
+
+    /// One or more profiles failed validation.
+    ProfileInvalid { profiles: Vec<String> },
 }
 
 impl CliError {
@@ -66,6 +78,12 @@ impl CliError {
             }
             CliError::VerificationFailed { .. } => {
                 vec!["`cratelier diff-template` shows what else changed".into()]
+            }
+            CliError::NothingToValidate => {
+                vec!["pass a profile directory, `--profile <reference>`, or `--all`".into()]
+            }
+            CliError::NotAProfileDirectory(_) => {
+                vec!["a profile directory contains a profile.toml".into()]
             }
             _ => Vec::new(),
         }
@@ -101,6 +119,23 @@ impl std::fmt::Display for CliError {
                     writeln!(f, "  {path}")?;
                 }
                 Ok(())
+            }
+            CliError::NothingToValidate => write!(f, "nothing to validate"),
+            CliError::NotAProfileDirectory(path) => {
+                write!(f, "{} has no profile.toml", path.display())
+            }
+            CliError::MissingProfileScript { path, entrypoint } => write!(
+                f,
+                "{} declares script `{entrypoint}`, which is not in the directory",
+                path.display()
+            ),
+            CliError::ProfileInvalid { profiles } => {
+                write!(
+                    f,
+                    "{} profile(s) failed validation: {}",
+                    profiles.len(),
+                    profiles.join(", ")
+                )
             }
             CliError::DriftFound { drift } => {
                 writeln!(f, "{} file(s) differ from the template:", drift.len())?;
