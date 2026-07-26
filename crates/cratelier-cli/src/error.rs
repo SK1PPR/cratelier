@@ -59,6 +59,9 @@ pub enum CliError {
     /// One or more profiles failed validation.
     ProfileInvalid { profiles: Vec<String> },
 
+    /// A profile tried to write outside the project it was generating.
+    UnsafeWrite(cratelier_core::fs::UnsafePath),
+
     /// The registry index could not be used.
     Registry(cratelier_source::registry::RegistryError),
 
@@ -148,6 +151,7 @@ impl std::fmt::Display for CliError {
                     profiles.join(", ")
                 )
             }
+            CliError::UnsafeWrite(e) => write!(f, "{e}"),
             CliError::Registry(e) => write!(f, "{e}"),
             CliError::RegistryUnavailable { base, cache } => write!(
                 f,

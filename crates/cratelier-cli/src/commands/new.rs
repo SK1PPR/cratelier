@@ -77,6 +77,9 @@ pub fn run(args: Args) -> Result {
                 path: target.join(path),
                 error,
             },
+            // The engine refuses these before they reach the sink, so
+            // arriving here means something bypassed it.
+            cratelier_core::fs::WriteError::Unsafe(e) => CliError::UnsafeWrite(e),
         })?;
     }
 

@@ -491,3 +491,53 @@ fn an_unreachable_registry_fails_with_a_way_forward() {
     assert!(!output.status.success());
     assert!(stderr(&output).contains("CRATELIER_REGISTRY"));
 }
+
+#[test]
+fn a_profile_that_tries_to_escape_the_target_writes_nothing_anywhere() {
+    // The failure this guards against is not "a bad file lands in the
+    // project" — it is "a file lands outside it". Once profiles can come
+    // from a registry, this is the difference between generation and
+    // arbitrary file write.
+    let profile = scratch("escaping-profile");
+    let target = scratch("escape-target");
+    std::fs::create_dir_all(&profile).unwrap();
+
+    std::fs::write(
+        profile.join("profile.toml"),
+        r#"
+format_version = 1
+language = "rust"
+name = "escaping"
+template_version = "0.1.0"
+[verification]
+required_files = ["README.md"]
+[script]
+entrypoint = "profile.rhai"
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        profile.join("profile.rhai"),
+        r#"
+        fn generate(vars) {
+            write_file("README.md", "looks fine");
+            write_file("../escaped.txt", "owned");
+        }
+        "#,
+    )
+    .unwrap();
+
+    let output = run(&["profile", "validate", profile.to_str().unwrap()]);
+
+    assert!(
+        !output.status.success(),
+        "an escaping profile must not pass validation"
+    );
+    let report = stdout(&output);
+    assert!(report.contains("../escaped.txt"), "{report}");
+
+    // Nothing landed beside the scratch directories.
+    assert!(!target.parent().unwrap().join("escaped.txt").exists());
+
+    let _ = std::fs::remove_dir_all(&profile);
+}

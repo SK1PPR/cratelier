@@ -244,9 +244,7 @@ fn build_engine_at(
     let stdlib_writes = Rc::clone(&writes);
     let parent_assets = Rc::clone(&assets);
     engine.register_fn("write_file", move |path: &str, contents: &str| {
-        writes
-            .borrow_mut()
-            .push((PathBuf::from(path), contents.to_string()));
+        queue(&writes, path, contents.to_string())
     });
 
     // Verbatim files: `asset` reads one so a script can splice it into
@@ -255,10 +253,7 @@ fn build_engine_at(
     engine.register_fn("asset", move |name: &str| lookup_asset(&read_assets, name));
     engine.register_fn("copy_asset", move |name: &str, dest: &str| {
         let contents = lookup_asset(&assets, name)?;
-        copy_writes
-            .borrow_mut()
-            .push((PathBuf::from(dest), contents));
-        Ok::<(), Box<rhai::EvalAltResult>>(())
+        queue(&copy_writes, dest, contents)
     });
 
     // Derived-variable transforms, so a script can turn `my-crate` into the
@@ -309,9 +304,11 @@ fn build_engine_at(
 ///
 /// See [`crate::stdlib`] for what each of these emits.
 fn register_stdlib(engine: &mut Engine, writes: WriteLog) {
-    /// Queue one stdlib-produced file.
+    /// Queue one stdlib-produced file. These paths are constants, so the
+    /// guard cannot fire — routing through it anyway means there is exactly
+    /// one way a file enters the write log.
     fn emit(writes: &WriteLog, path: &str, contents: String) {
-        writes.borrow_mut().push((PathBuf::from(path), contents));
+        let _ = queue(writes, path, contents);
     }
 
     let mit = Rc::clone(&writes);
@@ -364,6 +361,24 @@ fn register_stdlib(engine: &mut Engine, writes: WriteLog) {
     engine.register_fn("render", |template: &str, values: Map| {
         crate::stdlib::render(template, &vars_from_map(&values))
     });
+}
+
+/// Queue one file for writing, refusing any path that would land outside
+/// the project being generated.
+///
+/// Every host function that emits a file goes through here, so the check
+/// cannot be forgotten by whichever one is added next. Refusing at this
+/// point rather than at the sink means the escaping path never enters the
+/// write log at all — and since the log is only flushed on success, a
+/// profile that tries this writes nothing whatsoever.
+fn queue(writes: &WriteLog, path: &str, contents: String) -> Result<(), Box<rhai::EvalAltResult>> {
+    let path = PathBuf::from(path);
+
+    crate::fs::check_relative(&path)
+        .map_err(|e| -> Box<rhai::EvalAltResult> { e.to_string().into() })?;
+
+    writes.borrow_mut().push((path, contents));
+    Ok(())
 }
 
 /// An asset's contents, or a script-visible error naming the one asked for.

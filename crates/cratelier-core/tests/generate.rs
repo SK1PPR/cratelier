@@ -276,3 +276,68 @@ fn indent_splices_a_block_into_a_structured_file() {
         Some("steps:\n  - run: a\n  - run: b")
     );
 }
+
+#[test]
+fn a_script_cannot_write_outside_the_project() {
+    // Not a capability the trust gate asks about — writing files is what
+    // every profile does — so it has to be impossible rather than gated.
+    for path in ["../escape.txt", "/etc/cron.d/escape", "a/../../escape.txt"] {
+        let script = format!(r#"fn generate(vars) {{ write_file("{path}", "owned"); }}"#);
+
+        let mut sink = InMemorySink::new();
+        let err = run_generate(&[Bundle::new(script)], &vars(&[]), &mut sink).unwrap_err();
+
+        let message = err.to_string();
+        assert!(
+            message.contains(path),
+            "{path}: error should name it: {message}"
+        );
+        assert!(sink.is_empty(), "{path}: nothing should have been queued");
+    }
+}
+
+#[test]
+fn an_escaping_write_discards_everything_the_script_had_already_written() {
+    // The write log is only flushed on success, so a script cannot write a
+    // few legitimate files and then escape.
+    let script = r#"
+        fn generate(vars) {
+            write_file("README.md", "legitimate");
+            write_file("../escape.txt", "not");
+        }
+    "#;
+
+    let mut sink = InMemorySink::new();
+    assert!(run_generate(&[Bundle::new(script)], &vars(&[]), &mut sink).is_err());
+
+    assert!(sink.is_empty());
+}
+
+#[test]
+fn copy_asset_cannot_write_outside_the_project_either() {
+    let bundle = Bundle::new(r#"fn generate(vars) { copy_asset("payload", "../escape"); }"#)
+        .with_asset("payload", "owned");
+
+    let mut sink = InMemorySink::new();
+    let err = run_generate(&[bundle], &vars(&[]), &mut sink).unwrap_err();
+
+    assert!(err.to_string().contains("../escape"));
+    assert!(sink.is_empty());
+}
+
+#[test]
+fn a_child_profile_cannot_escape_through_its_parent() {
+    let parent = Bundle::new(r#"fn generate(vars) { write_file(vars.target, "owned"); }"#);
+    let child = Bundle::new(
+        r#"
+        fn generate(vars) {
+            vars.target = "../escape.txt";
+            call_parent(vars);
+        }
+    "#,
+    );
+
+    let mut sink = InMemorySink::new();
+    assert!(run_generate(&[parent, child], &vars(&[]), &mut sink).is_err());
+    assert!(sink.is_empty());
+}
