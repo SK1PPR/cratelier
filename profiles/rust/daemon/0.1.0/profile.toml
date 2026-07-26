@@ -24,6 +24,7 @@ required_files = [
   "LICENSE-MIT",
   "LICENSE-APACHE",
   ".gitignore",
+  ".editorconfig",
   ".github/workflows/ci.yml",
   "docs/architecture.md",
   "docs/adr/README.md",

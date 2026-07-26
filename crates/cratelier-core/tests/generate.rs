@@ -192,3 +192,87 @@ fn hooks_other_than_generate_can_be_dispatched() {
 
     assert_eq!(sink.contents(Path::new("checked.txt")), Some("ok"));
 }
+
+#[test]
+fn the_stdlib_writes_licences_without_the_profile_shipping_them() {
+    let script = r#"fn generate(vars) { write_dual_license("The widget authors"); }"#;
+
+    let mut sink = InMemorySink::new();
+    run_generate(&[Bundle::new(script)], &vars(&[]), &mut sink).unwrap();
+
+    let mit = sink
+        .contents(Path::new("LICENSE-MIT"))
+        .expect("LICENSE-MIT");
+    assert!(mit.contains("Copyright (c) The widget authors"));
+
+    let apache = sink
+        .contents(Path::new("LICENSE-APACHE"))
+        .expect("LICENSE-APACHE");
+    assert!(apache.contains("Apache License"));
+}
+
+#[test]
+fn the_stdlib_gitignore_covers_the_ecosystem_and_the_editor_noise() {
+    let script = r#"fn generate(vars) { write_gitignore("python"); write_editorconfig(); }"#;
+
+    let mut sink = InMemorySink::new();
+    run_generate(&[Bundle::new(script)], &vars(&[]), &mut sink).unwrap();
+
+    let ignore = sink.contents(Path::new(".gitignore")).unwrap();
+    assert!(ignore.contains("__pycache__/"));
+    assert!(ignore.contains(".DS_Store"));
+
+    assert!(sink.contents(Path::new(".editorconfig")).is_some());
+}
+
+#[test]
+fn an_unknown_gitignore_ecosystem_fails_and_lists_what_is_known() {
+    let script = r#"fn generate(vars) { write_gitignore("klingon"); }"#;
+
+    let mut sink = InMemorySink::new();
+    let err = run_generate(&[Bundle::new(script)], &vars(&[]), &mut sink).unwrap_err();
+
+    let message = err.to_string();
+    assert!(message.contains("klingon"));
+    assert!(
+        message.contains("rust"),
+        "should list the known ones: {message}"
+    );
+    // Nothing partial landed.
+    assert!(sink.is_empty());
+}
+
+#[test]
+fn render_fills_a_template_asset_from_a_map() {
+    // The escape hatch for templates that Rhai's string literals make
+    // painful: keep them as assets and substitute instead.
+    let bundle = Bundle::new(
+        r#"
+        fn generate(vars) {
+            write_file("out.txt", render(asset("template"), vars));
+        }
+        "#,
+    )
+    .with_asset("template", "hello {{project_name}}, from {{missing}}");
+
+    let mut sink = InMemorySink::new();
+    run_generate(&[bundle], &vars(&[("project_name", "widget")]), &mut sink).unwrap();
+
+    assert_eq!(
+        sink.contents(Path::new("out.txt")),
+        Some("hello widget, from {{missing}}")
+    );
+}
+
+#[test]
+fn indent_splices_a_block_into_a_structured_file() {
+    let script = r#"fn generate(vars) { write_file("out.yml", "steps:\n" + indent("- run: a\n- run: b", 2)); }"#;
+
+    let mut sink = InMemorySink::new();
+    run_generate(&[Bundle::new(script)], &vars(&[]), &mut sink).unwrap();
+
+    assert_eq!(
+        sink.contents(Path::new("out.yml")),
+        Some("steps:\n  - run: a\n  - run: b")
+    );
+}

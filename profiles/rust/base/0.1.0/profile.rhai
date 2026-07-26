@@ -40,10 +40,13 @@ fn generate(vars) {
     write_readme(name, summary, crate_kind, msrv);
     write_docs(name, crate_kind);
     write_governance(name);
-    write_licenses(name);
     write_ci(msrv);
 
-    copy_asset("gitignore", ".gitignore");
+    // From the standard library — see docs/PLAN.md, Step 2.
+    write_dual_license(`The ${name} authors`);
+    write_gitignore("rust");
+    write_editorconfig();
+
     write_provenance(name, edition, msrv, profile_ref);
 }
 
@@ -309,17 +312,6 @@ smallest input that triggers the problem.
 
 Only the latest release receives security fixes.
 `);
-}
-
-/// Dual MIT/Apache-2.0 licensing, the Rust ecosystem default.
-fn write_licenses(name) {
-    write_file("LICENSE-MIT", `MIT License
-
-Copyright (c) The ${name} authors
-
-` + asset("mit-body"));
-
-    copy_asset("LICENSE-APACHE", "LICENSE-APACHE");
 }
 
 /// CI: format, lint, and test on stable, plus a build against the declared

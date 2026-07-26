@@ -16,17 +16,10 @@ use cratelier_core::{
 const BASE_SCRIPT: &str = include_str!("../../../profiles/rust/base/0.1.0/profile.rhai");
 const MANIFEST: &str = include_str!("../../../profiles/rust/cli/0.1.0/profile.toml");
 const SCRIPT: &str = include_str!("../../../profiles/rust/cli/0.1.0/profile.rhai");
-const LICENSE_APACHE: &str = include_str!("../../../profiles/rust/base/0.1.0/files/LICENSE-APACHE");
-const MIT_BODY: &str = include_str!("../../../profiles/rust/base/0.1.0/files/mit-body");
-const GITIGNORE: &str = include_str!("../../../profiles/rust/base/0.1.0/files/gitignore");
+use cratelier_core::stdlib;
 
 fn chain() -> [Bundle; 2] {
-    let base = Bundle::new(BASE_SCRIPT)
-        .with_asset("LICENSE-APACHE", LICENSE_APACHE)
-        .with_asset("mit-body", MIT_BODY)
-        .with_asset("gitignore", GITIGNORE);
-
-    [base, Bundle::new(SCRIPT)]
+    [Bundle::new(BASE_SCRIPT), Bundle::new(SCRIPT)]
 }
 
 fn vars(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -126,12 +119,13 @@ fn licences_are_dual_and_the_apache_text_is_verbatim() {
 
     assert_eq!(
         sink.contents(Path::new("LICENSE-APACHE")),
-        Some(LICENSE_APACHE)
+        Some(stdlib::apache_license())
     );
 
-    let mit = sink.contents(Path::new("LICENSE-MIT")).unwrap();
-    assert!(mit.starts_with("MIT License\n\nCopyright (c) The my-tool authors\n"));
-    assert!(mit.ends_with(MIT_BODY));
+    assert_eq!(
+        sink.contents(Path::new("LICENSE-MIT")),
+        Some(stdlib::mit_license("The my-tool authors").as_str())
+    );
 }
 
 #[test]

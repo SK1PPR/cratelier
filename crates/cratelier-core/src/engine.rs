@@ -241,6 +241,7 @@ fn build_engine_at(
 
     let copy_writes = Rc::clone(&writes);
     let parent_writes = Rc::clone(&writes);
+    let stdlib_writes = Rc::clone(&writes);
     let parent_assets = Rc::clone(&assets);
     engine.register_fn("write_file", move |path: &str, contents: &str| {
         writes
@@ -273,6 +274,8 @@ fn build_engine_at(
     // keep working — see docs/PLAN.md, Step 1.
     engine.register_fn("crate_ident", |value: &str| crate::vars::snake_ident(value));
 
+    register_stdlib(&mut engine, stdlib_writes);
+
     // `call_parent(vars)` runs the nearest ancestor's version of the hook
     // this level is currently running, so a child can extend a parent
     // rather than replace it. The vars it passes need not be the ones it
@@ -299,6 +302,68 @@ fn build_engine_at(
     });
 
     engine
+}
+
+/// The standard library: the files nearly every project needs, so a
+/// profile does not carry its own copy of the Apache licence.
+///
+/// See [`crate::stdlib`] for what each of these emits.
+fn register_stdlib(engine: &mut Engine, writes: WriteLog) {
+    /// Queue one stdlib-produced file.
+    fn emit(writes: &WriteLog, path: &str, contents: String) {
+        writes.borrow_mut().push((PathBuf::from(path), contents));
+    }
+
+    let mit = Rc::clone(&writes);
+    engine.register_fn("write_mit_license", move |holder: &str| {
+        emit(&mit, "LICENSE-MIT", crate::stdlib::mit_license(holder));
+    });
+
+    let apache = Rc::clone(&writes);
+    engine.register_fn("write_apache_license", move || {
+        emit(
+            &apache,
+            "LICENSE-APACHE",
+            crate::stdlib::apache_license().to_string(),
+        );
+    });
+
+    // The Rust-ecosystem default, and common enough elsewhere to be worth
+    // one call rather than two.
+    let dual = Rc::clone(&writes);
+    engine.register_fn("write_dual_license", move |holder: &str| {
+        emit(&dual, "LICENSE-MIT", crate::stdlib::mit_license(holder));
+        emit(
+            &dual,
+            "LICENSE-APACHE",
+            crate::stdlib::apache_license().to_string(),
+        );
+    });
+
+    let ignore = Rc::clone(&writes);
+    engine.register_fn("write_gitignore", move |language: &str| {
+        let contents = crate::stdlib::gitignore(language)
+            .map_err(|e| -> Box<rhai::EvalAltResult> { e.to_string().into() })?;
+        emit(&ignore, ".gitignore", contents);
+        Ok::<(), Box<rhai::EvalAltResult>>(())
+    });
+
+    let editorconfig = Rc::clone(&writes);
+    engine.register_fn("write_editorconfig", move || {
+        emit(
+            &editorconfig,
+            ".editorconfig",
+            crate::stdlib::editorconfig().to_string(),
+        );
+    });
+
+    engine.register_fn("indent", |text: &str, spaces: i64| {
+        crate::stdlib::indent(text, spaces.max(0) as usize)
+    });
+
+    engine.register_fn("render", |template: &str, values: Map| {
+        crate::stdlib::render(template, &vars_from_map(&values))
+    });
 }
 
 /// An asset's contents, or a script-visible error naming the one asked for.

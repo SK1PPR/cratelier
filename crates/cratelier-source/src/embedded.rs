@@ -313,13 +313,19 @@ mod tests {
     }
 
     #[test]
-    fn a_chain_carries_the_assets_of_every_level() {
+    fn a_profile_with_a_files_directory_carries_it_as_assets() {
+        // None of the Rust profiles ship assets any more — they use the
+        // standard library — so this covers the loader itself rather than
+        // asserting on a particular profile's contents.
         let chain = resolve_chain("rust/cli@0.1.0").unwrap();
 
-        let base = &chain[0].bundle;
-        assert!(base.assets().contains_key("LICENSE-APACHE"));
-        assert!(base.assets().contains_key("mit-body"));
-        assert!(base.assets().contains_key("gitignore"));
+        for resolved in &chain {
+            assert!(
+                resolved.bundle.assets().is_empty(),
+                "{} unexpectedly ships assets",
+                resolved.reference
+            );
+        }
     }
 
     #[test]

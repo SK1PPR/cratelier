@@ -11,9 +11,6 @@ use cratelier_core::{
 
 const BASE_SCRIPT: &str = include_str!("../../../profiles/rust/base/0.1.0/profile.rhai");
 const BASE_MANIFEST: &str = include_str!("../../../profiles/rust/base/0.1.0/profile.toml");
-const LICENSE_APACHE: &str = include_str!("../../../profiles/rust/base/0.1.0/files/LICENSE-APACHE");
-const MIT_BODY: &str = include_str!("../../../profiles/rust/base/0.1.0/files/mit-body");
-const GITIGNORE: &str = include_str!("../../../profiles/rust/base/0.1.0/files/gitignore");
 
 const CLI: (&str, &str) = (
     include_str!("../../../profiles/rust/cli/0.1.0/profile.toml"),
@@ -40,10 +37,9 @@ const ALL: [(&str, (&str, &str)); 4] = [
 ];
 
 fn base() -> Bundle {
+    // No assets: the licences and .gitignore come from the standard
+    // library now, not from files the profile ships.
     Bundle::new(BASE_SCRIPT)
-        .with_asset("LICENSE-APACHE", LICENSE_APACHE)
-        .with_asset("mit-body", MIT_BODY)
-        .with_asset("gitignore", GITIGNORE)
 }
 
 fn vars(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
