@@ -36,7 +36,7 @@ fn fence() { "```" }
 /// The crate root: `no_std` by default, with std and alloc layered on top
 /// as features rather than assumed.
 fn write_lib(name) {
-    let ident = crate_ident(name);
+    let ident = snake_ident(name);
     let type_name = pascal_ident(name);
 
     write_file(`crates/${name}/src/lib.rs`, `//! ${name}

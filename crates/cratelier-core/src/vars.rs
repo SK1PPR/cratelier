@@ -5,15 +5,18 @@
 //! answers "what is this value in some other shape?". Both are exposed to
 //! profile scripts, validation via the CLI before a run and these
 //! transforms as host functions on the engine.
+//!
+//! Nothing here is ecosystem-specific. A project name is kebab-case by
+//! convention; what an ecosystem calls the identifier form of it — a module,
+//! a package, a crate — is the profile's business, not this module's.
 
-/// The Rust identifier form of a kebab-case project name: `"my-crate"` →
-/// `"my_crate"`.
+/// The snake_case identifier form of a name: `"my-thing"` → `"my_thing"`.
 ///
-/// A leading digit is prefixed with `_`, since `1password` is a legal crate
-/// name on crates.io but not a legal Rust identifier for `use` paths or
-/// module names.
-pub fn crate_ident(project_name: &str) -> String {
-    let snake: String = project_name
+/// A leading digit is prefixed with `_`, since `1password` is a legal
+/// package name in most ecosystems but not a legal identifier in any of
+/// them.
+pub fn snake_ident(name: &str) -> String {
+    let snake: String = name
         .chars()
         .map(|c| if c == '-' { '_' } else { c })
         .collect();
@@ -25,11 +28,20 @@ pub fn crate_ident(project_name: &str) -> String {
     }
 }
 
-/// The `PascalCase` form of a kebab- or snake-case name: `"my-crate"` →
-/// `"MyCrate"`. Used for generated type names.
-pub fn pascal_ident(project_name: &str) -> String {
-    project_name
-        .split(['-', '_'])
+/// The kebab-case form of a name: `"my_thing"` → `"my-thing"`.
+///
+/// The inverse of [`snake_ident`], for ecosystems where the distribution
+/// name is hyphenated even though the module name is not.
+pub fn kebab_ident(name: &str) -> String {
+    name.chars()
+        .map(|c| if c == '_' { '-' } else { c })
+        .collect()
+}
+
+/// The `PascalCase` form of a kebab- or snake-case name: `"my-thing"` →
+/// `"MyThing"`. Used for generated type names.
+pub fn pascal_ident(name: &str) -> String {
+    name.split(['-', '_'])
         .filter(|word| !word.is_empty())
         .map(|word| {
             let mut chars = word.chars();
@@ -46,27 +58,38 @@ mod tests {
     use super::*;
 
     #[test]
-    fn crate_ident_replaces_hyphens_with_underscores() {
-        assert_eq!(crate_ident("my-crate"), "my_crate");
-        assert_eq!(crate_ident("a-b-c"), "a_b_c");
+    fn snake_ident_replaces_hyphens_with_underscores() {
+        assert_eq!(snake_ident("my-thing"), "my_thing");
+        assert_eq!(snake_ident("a-b-c"), "a_b_c");
     }
 
     #[test]
-    fn crate_ident_leaves_an_already_valid_identifier_alone() {
-        assert_eq!(crate_ident("crate"), "crate");
-        assert_eq!(crate_ident("my_crate"), "my_crate");
+    fn snake_ident_leaves_an_already_valid_identifier_alone() {
+        assert_eq!(snake_ident("thing"), "thing");
+        assert_eq!(snake_ident("my_thing"), "my_thing");
     }
 
     #[test]
-    fn crate_ident_escapes_a_leading_digit() {
-        assert_eq!(crate_ident("1password"), "_1password");
-        assert_eq!(crate_ident("2fa-tool"), "_2fa_tool");
+    fn snake_ident_escapes_a_leading_digit() {
+        assert_eq!(snake_ident("1password"), "_1password");
+        assert_eq!(snake_ident("2fa-tool"), "_2fa_tool");
+    }
+
+    #[test]
+    fn kebab_ident_replaces_underscores_with_hyphens() {
+        assert_eq!(kebab_ident("my_thing"), "my-thing");
+        assert_eq!(kebab_ident("my-thing"), "my-thing");
+    }
+
+    #[test]
+    fn snake_and_kebab_round_trip_for_simple_names() {
+        assert_eq!(kebab_ident(&snake_ident("my-thing")), "my-thing");
     }
 
     #[test]
     fn pascal_ident_capitalizes_each_word() {
-        assert_eq!(pascal_ident("my-crate"), "MyCrate");
-        assert_eq!(pascal_ident("my_crate"), "MyCrate");
+        assert_eq!(pascal_ident("my-thing"), "MyThing");
+        assert_eq!(pascal_ident("my_thing"), "MyThing");
         assert_eq!(pascal_ident("widget"), "Widget");
     }
 

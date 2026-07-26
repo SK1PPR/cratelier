@@ -21,7 +21,7 @@ fn fence() { "```" }
 
 /// The service's entry point: configuration, the tick loop, and its tests.
 fn write_main(name) {
-    let env_prefix = crate_ident(name).to_upper();
+    let env_prefix = snake_ident(name).to_upper();
 
     write_file(`crates/${name}/src/main.rs`, `//! ${name} — service entry point.
 //!
@@ -202,7 +202,7 @@ WantedBy=multi-user.target
 
 /// The runbook: how to configure, deploy, and debug the thing in production.
 fn write_runbook(name) {
-    let env_prefix = crate_ident(name).to_upper();
+    let env_prefix = snake_ident(name).to_upper();
 
     write_file("docs/operations.md", `# Operating ${name}
 

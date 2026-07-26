@@ -4,7 +4,7 @@
 //! - [`project`]: `profile.toml` schema, parsing, and variable validation
 //! - [`engine`]: Rhai `Engine`, host functions, hook dispatch
 //! - [`fs`]: `OutputSink` trait and its in-memory/real-filesystem impls
-//! - [`vars`]: derived variables (`crate_ident` and friends)
+//! - [`vars`]: derived variables (`snake_ident` and friends)
 //!
 //! Planned (see `docs/adr/0001-scripted-profiles.md`):
 //! - `extends`/`call_parent` profile inheritance in [`engine`]

@@ -42,7 +42,7 @@ fn gha(expression) {
 
 /// The public API: documented, tested, and with its docs checked by CI.
 fn write_lib(name) {
-    let ident = crate_ident(name);
+    let ident = snake_ident(name);
     let type_name = pascal_ident(name);
 
     write_file(`crates/${name}/src/lib.rs`, `//! ${name}

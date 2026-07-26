@@ -78,3 +78,38 @@ fn missing_required_field_fails_to_parse() {
         "profile.toml missing [verification] should fail to parse"
     );
 }
+
+#[test]
+fn a_language_the_crate_has_never_heard_of_parses() {
+    // The engine is not ecosystem-specific, so neither is the schema:
+    // adding Python is adding profiles, not changing this crate.
+    for language in ["python", "typescript", "go", "objective-c"] {
+        let raw = format!(
+            r#"
+                format_version = 1
+                language = "{language}"
+                name = "lib"
+                template_version = "0.1.0"
+                [verification]
+            "#
+        );
+
+        let profile = project::parse(&raw)
+            .unwrap_or_else(|e| panic!("language `{language}` should parse: {e}"));
+        assert_eq!(profile.language.as_str(), language);
+    }
+}
+
+#[test]
+fn a_language_that_could_not_be_a_directory_name_is_rejected() {
+    let raw = r#"
+        format_version = 1
+        language = "Not A Language"
+        name = "lib"
+        template_version = "0.1.0"
+        [verification]
+    "#;
+
+    let error = project::parse(raw).unwrap_err().to_string();
+    assert!(error.contains("Not A Language"), "{error}");
+}

@@ -79,7 +79,7 @@ path = "src/main.rs"
 `
     } else {
         `[lib]
-name = "${crate_ident(name)}"
+name = "${snake_ident(name)}"
 path = "src/lib.rs"
 `
     };

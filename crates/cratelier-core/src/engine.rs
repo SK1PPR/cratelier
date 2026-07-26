@@ -262,10 +262,16 @@ fn build_engine_at(
 
     // Derived-variable transforms, so a script can turn `my-crate` into the
     // identifier and type-name forms it needs without reimplementing them.
-    engine.register_fn("crate_ident", |value: &str| crate::vars::crate_ident(value));
+    engine.register_fn("snake_ident", |value: &str| crate::vars::snake_ident(value));
+    engine.register_fn("kebab_ident", |value: &str| crate::vars::kebab_ident(value));
     engine.register_fn("pascal_ident", |value: &str| {
         crate::vars::pascal_ident(value)
     });
+
+    // Deprecated: `crate_ident` was the Rust-specific name for
+    // `snake_ident`. Kept registered for one release so existing profiles
+    // keep working — see docs/PLAN.md, Step 1.
+    engine.register_fn("crate_ident", |value: &str| crate::vars::snake_ident(value));
 
     // `call_parent(vars)` runs the nearest ancestor's version of the hook
     // this level is currently running, so a child can extend a parent
