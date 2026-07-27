@@ -35,6 +35,15 @@ pub struct Args {
     /// Generate and report, without writing anything.
     #[arg(long)]
     pub dry_run: bool,
+
+    /// Generate into a directory that already has files in it, writing
+    /// only the ones it does not already have.
+    ///
+    /// For adopting a profile in an existing repository. Nothing is ever
+    /// overwritten; `cratelier update` is how a project takes
+    /// template-owned files afterwards.
+    #[arg(long)]
+    pub into_existing: bool,
 }
 
 pub fn run(args: Args) -> Result {
@@ -65,12 +74,22 @@ pub fn run(args: Args) -> Result {
         return Ok(());
     }
 
-    if !project_dir::is_free(&target)? {
+    if !args.into_existing && !project_dir::is_free(&target)? {
         return Err(CliError::TargetNotEmpty(target));
     }
 
     let mut sink = FsSink::new(&target);
+    let mut written = 0;
+    let mut skipped = 0;
+
     for (path, contents) in staged.iter() {
+        // Adopting a profile must not clobber the repository it is being
+        // adopted into.
+        if args.into_existing && target.join(path).exists() {
+            skipped += 1;
+            continue;
+        }
+        written += 1;
         use cratelier_core::fs::OutputSink;
         sink.write(path, contents).map_err(|error| match error {
             cratelier_core::fs::WriteError::Io(error) => CliError::Io {
@@ -83,12 +102,19 @@ pub fn run(args: Args) -> Result {
         })?;
     }
 
-    println!(
-        "Generated {} from {} ({} files)",
-        target.display(),
-        leaf.reference,
-        staged.len()
-    );
+    if skipped > 0 {
+        println!(
+            "Generated {} from {} ({written} files written, {skipped} already present)",
+            target.display(),
+            leaf.reference
+        );
+    } else {
+        println!(
+            "Generated {} from {} ({written} files)",
+            target.display(),
+            leaf.reference
+        );
+    }
     println!("Next: cd {}", target.display());
     for line in next_steps(leaf.profile.language.as_str()) {
         println!("      {line}");

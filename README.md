@@ -38,13 +38,22 @@ cargo install --path crates/cratelier-cli
 | `cratelier profile list` | The profiles built into this binary |
 | `cratelier profile validate --all` | Check profiles generate what they promise |
 | `cratelier search <query>` | Find published profiles |
+| `cratelier update` | Take template-owned files back from the profile |
 | `cratelier verify` | Does this project still have what its profile requires? |
 | `cratelier diff-template` | How has this project diverged from its template? |
 | `cratelier doctor` | One report on a generated project |
 
 `new` stages everything in memory and only touches disk if the whole
 profile ran, so a failure never leaves half a project behind. `--dry-run`
-takes the identical path and writes nothing.
+takes the identical path and writes nothing; `--into-existing` adopts a
+profile in a repository that already has files, writing only what is
+missing.
+
+`update` is what keeps a project from drifting away from its baseline. A
+profile declares which files it keeps owning — CI workflows, licences,
+`.gitignore` — and those track the profile as it improves. Everything else
+it generated is yours after the first write, and `update` will not touch
+it. Nothing is ever deleted.
 
 ## Profiles
 

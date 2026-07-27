@@ -541,3 +541,125 @@ entrypoint = "profile.rhai"
 
     let _ = std::fs::remove_dir_all(&profile);
 }
+
+#[test]
+fn update_does_nothing_to_a_project_that_matches_its_template() {
+    let target = scratch("update-clean");
+    let path = target.to_str().unwrap();
+    run(&["new", "my-tool", "--path", path]);
+
+    let output = run(&["update", "--path", path]);
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(stdout(&output).contains("already matches"));
+
+    let _ = std::fs::remove_dir_all(&target);
+}
+
+#[test]
+fn update_takes_back_managed_files_and_leaves_the_projects_own_alone() {
+    // The distinction the whole command exists for: a hand-broken CI
+    // workflow is the template's to fix, an edited README is not.
+    let target = scratch("update-apply");
+    let path = target.to_str().unwrap();
+    run(&["new", "my-tool", "--path", path]);
+
+    std::fs::write(target.join("README.md"), "my own words").unwrap();
+    std::fs::write(target.join(".github/workflows/ci.yml"), "broken").unwrap();
+    std::fs::remove_file(target.join("LICENSE-MIT")).unwrap();
+
+    let output = run(&["update", "--path", path]);
+    assert!(output.status.success(), "{}", stderr(&output));
+
+    assert_eq!(
+        std::fs::read_to_string(target.join("README.md")).unwrap(),
+        "my own words",
+        "a seeded file must survive an update"
+    );
+    assert!(
+        std::fs::read_to_string(target.join(".github/workflows/ci.yml"))
+            .unwrap()
+            .contains("name: ci"),
+        "a managed file must be taken back"
+    );
+    assert!(
+        target.join("LICENSE-MIT").exists(),
+        "a managed file the project lost must be restored"
+    );
+
+    let _ = std::fs::remove_dir_all(&target);
+}
+
+#[test]
+fn update_does_not_restore_a_seeded_file_the_project_deleted() {
+    let target = scratch("update-deleted");
+    let path = target.to_str().unwrap();
+    run(&["new", "my-tool", "--path", path]);
+    std::fs::remove_file(target.join("SECURITY.md")).unwrap();
+
+    let output = run(&["update", "--path", path]);
+
+    assert!(output.status.success());
+    assert!(
+        !target.join("SECURITY.md").exists(),
+        "deleting a seeded file is a decision an update must not undo"
+    );
+    assert!(
+        stdout(&output).contains("SECURITY.md"),
+        "but it should be reported"
+    );
+
+    let _ = std::fs::remove_dir_all(&target);
+}
+
+#[test]
+fn a_dry_run_update_writes_nothing() {
+    let target = scratch("update-dry");
+    let path = target.to_str().unwrap();
+    run(&["new", "my-tool", "--path", path]);
+    std::fs::write(target.join(".github/workflows/ci.yml"), "broken").unwrap();
+
+    let output = run(&["update", "--path", path, "--dry-run"]);
+
+    assert!(output.status.success());
+    assert!(stdout(&output).contains("would be written"));
+    assert_eq!(
+        std::fs::read_to_string(target.join(".github/workflows/ci.yml")).unwrap(),
+        "broken",
+        "--dry-run must not write"
+    );
+
+    let _ = std::fs::remove_dir_all(&target);
+}
+
+#[test]
+fn a_profile_can_be_adopted_into_a_repository_that_already_has_files() {
+    let target = scratch("adopt");
+    std::fs::create_dir_all(&target).unwrap();
+    std::fs::write(target.join("README.md"), "my project").unwrap();
+
+    let refused = run(&["new", "my-tool", "--path", target.to_str().unwrap()]);
+    assert!(!refused.status.success(), "the default must still refuse");
+    assert!(stderr(&refused).contains("--into-existing"), "and say how");
+
+    let output = run(&[
+        "new",
+        "my-tool",
+        "--path",
+        target.to_str().unwrap(),
+        "--into-existing",
+    ]);
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        std::fs::read_to_string(target.join("README.md")).unwrap(),
+        "my project",
+        "adopting a profile must not clobber the repository"
+    );
+    assert!(
+        target.join("Cargo.toml").is_file(),
+        "and must add what is missing"
+    );
+
+    let _ = std::fs::remove_dir_all(&target);
+}

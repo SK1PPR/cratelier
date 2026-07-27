@@ -40,6 +40,10 @@ enum Command {
 
     /// Search the registry for published profiles.
     Search(commands::search::Args),
+
+    /// Take template-owned files back from the profile that generated this
+    /// project.
+    Update(commands::update::Args),
 }
 
 #[derive(Debug, Subcommand)]
@@ -62,6 +66,7 @@ fn main() -> ExitCode {
         Command::Doctor(args) => commands::doctor::run(args),
         Command::DiffTemplate(args) => commands::diff_template::run(args),
         Command::Search(args) => commands::search::run(args),
+        Command::Update(args) => commands::update::run(args),
     };
 
     match outcome {

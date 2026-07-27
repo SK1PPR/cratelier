@@ -1,3 +1,4 @@
+mod files_spec;
 mod language;
 mod script_spec;
 mod types;
@@ -8,6 +9,7 @@ use std::collections::BTreeMap;
 
 // Re-exported: these types appear on the public structs below, so they
 // need to be name-reachable from outside this crate.
+pub use files_spec::FilesSpec;
 pub use language::Language;
 pub use script_spec::ScriptSpec;
 pub use types::{FieldType, validate};
@@ -41,6 +43,11 @@ pub struct Profile {
 
     /// Optional scripted generation logic.
     pub script: Option<ScriptSpec>,
+
+    /// Which generated files the template keeps owning, for
+    /// `cratelier update`.
+    #[serde(default)]
+    pub files: FilesSpec,
 }
 
 /// The `format_version` this build of cratelier understands.

@@ -7,6 +7,8 @@
 //! - [`package`]: validating a profile, and the digest that identifies it
 //! - [`stdlib`]: licences, `.gitignore`, and the other files every project
 //!   needs, so profiles do not each carry their own copy
+//! - [`update`]: bringing a generated project back in line with its
+//!   template
 //! - [`vars`]: derived variables (`snake_ident` and friends)
 //!
 //! Planned (see `docs/adr/0001-scripted-profiles.md`):
@@ -17,5 +19,6 @@ pub mod fs;
 pub mod package;
 pub mod project;
 pub mod stdlib;
+pub mod update;
 pub mod vars;
 pub mod verify;
