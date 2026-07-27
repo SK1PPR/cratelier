@@ -49,6 +49,12 @@ takes the identical path and writes nothing; `--into-existing` adopts a
 profile in a repository that already has files, writing only what is
 missing.
 
+Every command runs once and exits. The only thing cratelier ever asks for
+is a variable value during `new`, when a profile needs one you did not
+supply — and only with a terminal attached. Piped, scripted, or in CI it
+fails with the full list of what was missing instead. `--yes` forces that
+behaviour anywhere.
+
 `update` is what keeps a project from drifting away from its baseline. A
 profile declares which files it keeps owning — CI workflows, licences,
 `.gitignore` — and those track the profile as it improves. Everything else

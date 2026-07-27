@@ -663,3 +663,64 @@ fn a_profile_can_be_adopted_into_a_repository_that_already_has_files() {
 
     let _ = std::fs::remove_dir_all(&target);
 }
+
+#[test]
+fn a_non_interactive_run_never_prompts_and_says_what_was_missing() {
+    // Tests run with stdin not a terminal, which is the same situation as
+    // CI or a pipe: prompting would hang, so it must not be attempted.
+    let target = scratch("no-prompt");
+
+    let output = run(&["new", "--path", target.to_str().unwrap()]);
+
+    assert!(!output.status.success());
+    let message = stderr(&output);
+    assert!(message.contains("project_name"), "{message}");
+    assert!(message.contains("required"), "{message}");
+    assert!(!target.exists());
+}
+
+#[test]
+fn the_name_is_still_a_positional_argument() {
+    // Making it optional so it can be prompted must not change the
+    // ordinary invocation.
+    let target = scratch("positional-name");
+    let path = target.to_str().unwrap();
+
+    let output = run(&["new", "my-tool", "--path", path]);
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(target.join("crates/my-tool/Cargo.toml").is_file());
+
+    let _ = std::fs::remove_dir_all(&target);
+}
+
+#[test]
+fn the_project_directory_defaults_to_the_project_name() {
+    let scratch_root = scratch("name-as-path");
+    std::fs::create_dir_all(&scratch_root).unwrap();
+
+    let output = Command::new(binary())
+        .args(["new", "my-tool"])
+        .current_dir(&scratch_root)
+        .output()
+        .expect("cratelier should run");
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(scratch_root.join("my-tool/Cargo.toml").is_file());
+
+    let _ = std::fs::remove_dir_all(&scratch_root);
+}
+
+#[test]
+fn yes_suppresses_prompting_even_where_a_terminal_exists() {
+    // Not observable from a test without a pty, but the flag must at least
+    // not break the ordinary path.
+    let target = scratch("yes-flag");
+    let path = target.to_str().unwrap();
+
+    let output = run(&["new", "my-tool", "--yes", "--path", path]);
+
+    assert!(output.status.success(), "{}", stderr(&output));
+
+    let _ = std::fs::remove_dir_all(&target);
+}

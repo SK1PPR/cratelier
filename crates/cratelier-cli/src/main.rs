@@ -6,6 +6,7 @@ mod commands;
 mod error;
 mod profile_dir;
 mod project_dir;
+mod prompt;
 mod registry_client;
 
 use std::process::ExitCode;

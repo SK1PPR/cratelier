@@ -18,7 +18,10 @@ use crate::{
 #[derive(Debug, ClapArgs)]
 pub struct Args {
     /// Name of the project to generate, in kebab-case.
-    pub name: String,
+    ///
+    /// Optional so it can be prompted for; required in a non-interactive
+    /// run, where there is nobody to ask.
+    pub name: Option<String>,
 
     /// Profile to generate from, as `language/name` or `language/name@version`.
     #[arg(long, default_value = "rust/cli")]
@@ -36,6 +39,13 @@ pub struct Args {
     #[arg(long)]
     pub dry_run: bool,
 
+    /// Never prompt; fail listing everything that was missing instead.
+    ///
+    /// Implied when stdin is not a terminal, so scripts and CI need not
+    /// pass it.
+    #[arg(long, short = 'y')]
+    pub yes: bool,
+
     /// Generate into a directory that already has files in it, writing
     /// only the ones it does not already have.
     ///
@@ -47,15 +57,21 @@ pub struct Args {
 }
 
 pub fn run(args: Args) -> Result {
-    let target = args.path.unwrap_or_else(|| PathBuf::from(&args.name));
-
     let chain = embedded::resolve_chain(&args.profile)?;
 
     let mut vars = parse_vars(&args.vars)?;
     // The positional name is the one variable every profile has, so it is
-    // an argument rather than another `--var`.
-    vars.insert("project_name".to_string(), args.name.clone());
-    prepare_vars(&chain, &mut vars)?;
+    // an argument rather than another `--var`. Left out, it is prompted for
+    // like any other declared variable.
+    if let Some(name) = &args.name {
+        vars.insert("project_name".to_string(), name.clone());
+    }
+    prepare_vars(&chain, &mut vars, !args.yes)?;
+
+    // Resolved after prompting, since the name may have come from it.
+    let target = args.path.clone().unwrap_or_else(|| {
+        PathBuf::from(vars.get("project_name").map(String::as_str).unwrap_or("."))
+    });
 
     // Generate into memory first: a profile that fails halfway should not
     // leave a half-written directory behind, and it lets --dry-run take the

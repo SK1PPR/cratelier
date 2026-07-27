@@ -46,8 +46,14 @@ pub fn parse_vars(raw: &[String]) -> Result<Vars> {
 /// Defaults are applied to the map that is then recorded in the generated
 /// project's provenance, so regenerating it later produces the same thing
 /// rather than picking up a default that has since changed.
-pub fn prepare_vars(chain: &[Resolved], vars: &mut Vars) -> Result {
+pub fn prepare_vars(chain: &[Resolved], vars: &mut Vars, ask: bool) -> Result {
     let specs = embedded::merged_variables(chain);
+
+    // Ask before defaults are applied, so a prompt can offer the default
+    // rather than silently having taken it.
+    if ask && crate::prompt::interactive() {
+        crate::prompt::fill_missing(specs.iter().map(|(name, spec)| (name, *spec)), vars)?;
+    }
 
     apply_defaults(specs.iter().map(|(name, spec)| (name, *spec)), vars);
 
@@ -97,7 +103,7 @@ mod tests {
         let chain = embedded::resolve_chain("rust/cli@0.1.0").unwrap();
         let mut vars = parse_vars(&["project_name=my-tool".into(), "nope=1".into()]).unwrap();
 
-        let error = prepare_vars(&chain, &mut vars).unwrap_err();
+        let error = prepare_vars(&chain, &mut vars, false).unwrap_err();
 
         assert!(error.to_string().contains("nope"));
     }
@@ -107,7 +113,7 @@ mod tests {
         let chain = embedded::resolve_chain("rust/cli@0.1.0").unwrap();
         let mut vars = parse_vars(&["project_name=my-tool".into(), "edition=2021".into()]).unwrap();
 
-        assert!(prepare_vars(&chain, &mut vars).is_ok());
+        assert!(prepare_vars(&chain, &mut vars, false).is_ok());
     }
 
     #[test]
@@ -115,7 +121,7 @@ mod tests {
         let chain = embedded::resolve_chain("rust/cli@0.1.0").unwrap();
         let mut vars = parse_vars(&["project_name=my-tool".into()]).unwrap();
 
-        prepare_vars(&chain, &mut vars).unwrap();
+        prepare_vars(&chain, &mut vars, false).unwrap();
 
         assert_eq!(vars["edition"], "2024", "the profile declares this default");
         assert!(vars.contains_key("msrv"));
