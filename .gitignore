@@ -3,3 +3,6 @@
 *.swp
 .vscode/
 .idea/
+
+# Working notes, not part of the published project
+/docs/PLAN.md

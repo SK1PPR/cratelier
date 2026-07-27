@@ -1,10 +1,10 @@
 # Cratelier implementation roadmap
 
-> Phases 1–10 below are the original plan and are done. Everything after
-> them — language-agnostic generation, the profile standard library,
-> publishing, the registry, and distribution — lives in
-> [`docs/PLAN.md`](PLAN.md), which is the live plan. The Phase 11–14 sketch
-> at the bottom of this file is superseded by it.
+> Phases 1–10 below are the original plan and are done, as is the Phase
+> 11–14 sketch at the bottom: language-agnostic generation, the profile
+> standard library, `cratelier update`, and distribution all shipped. What
+> remains is fetching published profiles and the trust gate that guards
+> them — see [`registry.md`](registry.md).
 
 Each phase ends with a concrete checkpoint — a thing you should actually be
 able to run or test, not just code that exists. Don't start a phase until

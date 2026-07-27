@@ -43,7 +43,7 @@ exec = false
 
 # Files the template keeps owning. `cratelier update` overwrites these as
 # the profile improves; everything else it generates is yours after the
-# first write. See docs/PLAN.md, Step 11.
+# first write. See docs/writing-profiles.md.
 [files]
 managed = [
   ".github/",

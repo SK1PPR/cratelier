@@ -4,7 +4,7 @@
 //! - [`embedded`]: built-in profiles compiled into the binary
 //! - [`registry`]: metadata about profiles published elsewhere
 //!
-//! Planned (see `docs/PLAN.md`, Step 6):
+//! Planned (see `docs/registry.md`):
 //! - `git`: pinned-revision fetch for published profiles
 //! - `cache`: local cache directory, digest verification before use
 

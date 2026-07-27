@@ -280,7 +280,7 @@ fn build_engine_at(
 
     // Deprecated: `crate_ident` was the Rust-specific name for
     // `snake_ident`. Kept registered for one release so existing profiles
-    // keep working — see docs/PLAN.md, Step 1.
+    // keep working. Remove it in the next breaking release.
     engine.register_fn("crate_ident", |value: &str| crate::vars::snake_ident(value));
 
     register_stdlib(&mut engine, stdlib_writes);

@@ -1,5 +1,5 @@
-//! Step 3 of `docs/PLAN.md`: a second ecosystem, generated through the
-//! same engine, schema, and standard library as the Rust one.
+//! A second ecosystem, generated through the same engine, schema, and
+//! standard library as the Rust one.
 //!
 //! What these assert is mostly "Python's conventions survived contact with
 //! a system designed while looking at Cargo" — distribution vs. module

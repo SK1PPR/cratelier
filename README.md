@@ -120,8 +120,8 @@ a profile you already trust.
 Published profiles are namespaced `@owner/language/name`, which is what
 stops one shadowing a built-in. See [docs/registry.md](docs/registry.md).
 
-*Status: the index format and the client are implemented; fetching and the
-trust gate are not. See [docs/PLAN.md](docs/PLAN.md), Step 6.*
+*Status: the index format and the client are implemented; fetching a
+published profile and the trust gate that guards it are not.*
 
 ## Crates
 
@@ -144,7 +144,6 @@ change touches it.
 | [docs/writing-profiles.md](docs/writing-profiles.md) | Authoring a profile |
 | [docs/registry.md](docs/registry.md) | The publishing format |
 | [docs/adr/](docs/adr/) | Decisions, and what they cost |
-| [docs/PLAN.md](docs/PLAN.md) | The live plan, and what is done |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | How the engine got here |
 | [docs/releasing.md](docs/releasing.md) | Cutting a release, for maintainers |
 

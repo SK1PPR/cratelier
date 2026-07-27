@@ -76,7 +76,7 @@ pub fn run(args: Args) -> Result {
             "{} declares no managed files, so there is nothing to take back.",
             record.profile
         );
-        println!("A profile opts in with a [files] table — see docs/PLAN.md, Step 11.");
+        println!("A profile opts in with a [files] table — see docs/writing-profiles.md.");
         return Ok(());
     }
 

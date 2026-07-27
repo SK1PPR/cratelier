@@ -95,12 +95,12 @@ inline for now.
 - Every command that reads the index reports where its answer came from. A
   cached answer can be stale, and the user should not have to guess whether
   it is.
-- Fetching over HTTP is not implemented yet — see `docs/PLAN.md`, Step 6. A
-  remote base currently resolves from the cache alone.
+- Fetching over HTTP is not implemented yet. A remote base currently
+  resolves from the cache alone.
 
 ## Publishing
 
-Not implemented — `docs/PLAN.md`, Step 7. The intended shape:
+Not implemented yet. The intended shape:
 
 1. A profile author runs `cratelier profile validate <path>` until it
    passes, then `--digest` to get the content digest.

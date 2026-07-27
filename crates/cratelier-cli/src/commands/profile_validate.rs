@@ -101,7 +101,7 @@ fn validate_directory(path: &Path, show_digest: bool) -> Result {
 
     // A profile that extends another needs its parent to run at all. Only
     // embedded parents can be resolved without the network, which is all
-    // Step 4 supports — see docs/PLAN.md, Step 6.
+    // is supported today: fetching a published parent is not implemented.
     let mut bundles = Vec::new();
     if let Some(parent) = &profile.extends {
         for resolved in embedded::resolve_chain(parent)? {
