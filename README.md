@@ -146,6 +146,7 @@ change touches it.
 | [docs/adr/](docs/adr/) | Decisions, and what they cost |
 | [docs/PLAN.md](docs/PLAN.md) | The live plan, and what is done |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | How the engine got here |
+| [docs/releasing.md](docs/releasing.md) | Cutting a release, for maintainers |
 
 ## Contributing
 

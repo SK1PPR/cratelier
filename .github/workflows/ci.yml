@@ -23,6 +23,30 @@ jobs:
       - run: cargo clippy --all-targets --all-features -- -D warnings
       - run: cargo test --workspace --all-features
 
+  msrv:
+    name: minimum supported rust version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Must match [workspace.package] rust-version. The claim is only
+      # worth making if something checks it, which is what this profile's
+      # own generated projects are told too.
+      - uses: dtolnay/rust-toolchain@1.88
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --workspace --all-features --locked
+
+  package:
+    name: crates publish cleanly
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # Catches the packaging mistakes that only appear on crates.io: a
+      # path dependency without a version, or a file the build needs that
+      # sits outside the package.
+      - run: cargo package --workspace --locked
+
   profiles:
     name: profiles generate what they promise
     runs-on: ubuntu-latest
