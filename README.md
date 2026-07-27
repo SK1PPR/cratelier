@@ -118,7 +118,12 @@ contents, so a compromised index can misdirect but cannot silently change
 a profile you already trust.
 
 Published profiles are namespaced `@owner/language/name`, which is what
-stops one shadowing a built-in. See [docs/registry.md](docs/registry.md).
+stops one shadowing a built-in. To publish one, open a pull request against
+[`registry/`](registry/README.md); CI clones your repository at the commit
+you pinned, validates the profile, and reproduces its digest before
+accepting it. Nothing is taken on the publisher's word.
+
+See [docs/registry.md](docs/registry.md) for the format and the reasoning.
 
 *Status: the index format and the client are implemented; fetching a
 published profile and the trust gate that guards it are not.*
@@ -130,6 +135,7 @@ published profile and the trust gate that guards it are not.*
 | [`cratelier`](crates/cratelier-cli) | The binary |
 | [`cratelier-core`](crates/cratelier-core) | Profile model and generation engine. No CLI, no direct I/O |
 | [`cratelier-source`](crates/cratelier-source) | Profile resolution, and the built-in profiles |
+| [`cratelier-registry`](crates/cratelier-registry) | Builds the published-profile index. Not published |
 
 The split is a trust boundary: everything risky — network access,
 arbitrary paths, deciding whether something fetched from elsewhere can be

@@ -1,0 +1,84 @@
+name: registry
+
+on:
+  pull_request:
+    paths:
+      - "registry/**"
+      - "crates/cratelier-registry/**"
+  push:
+    branches: [main, master]
+    paths:
+      - "registry/**"
+      - "crates/cratelier-registry/**"
+  # So the site can be republished without a registry change.
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: submissions are well formed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo run -p cratelier-registry -- check registry/profiles
+
+  reproduce:
+    name: submitted digests are reproducible
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      # Nothing is accepted on the publisher's word. Every submitted
+      # version is cloned at its exact commit, validated, and re-digested;
+      # a mismatch fails the pull request.
+      #
+      # The clone is `--no-checkout` first so the commit is fetched before
+      # any of its content touches the runner, and the profile is only ever
+      # read — never executed — by `profile validate`, which runs it in the
+      # same sandbox a user's machine would.
+      - name: reproduce every submitted digest
+        run: ./registry/reproduce.sh registry/profiles
+
+  publish:
+    name: publish the index
+    runs-on: ubuntu-latest
+    needs: [check, reproduce]
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      # Stamped with the commit's own timestamp rather than the clock, so
+      # rebuilding the same commit produces the same bytes.
+      - name: build the index
+        run: |
+          stamp="$(git show -s --format=%cI HEAD)"
+          cargo run -p cratelier-registry -- build registry/profiles ./site --generated-at "$stamp"
+
+      - name: add the domain
+        run: echo "cratelier.khushal.net" > ./site/CNAME
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./site
+      - id: deploy
+        uses: actions/deploy-pages@v4

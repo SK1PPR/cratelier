@@ -24,7 +24,7 @@ cratelier-core.workspace = true
 serde.workspace = true
 semver.workspace = true
 include_dir = "0.7"
-serde_json = "1"
+serde_json.workspace = true
 
 [dev-dependencies]
 toml.workspace = true

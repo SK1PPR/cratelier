@@ -100,16 +100,46 @@ inline for now.
 
 ## Publishing
 
-Not implemented yet. The intended shape:
+The registry lives in this repository, under
+[`registry/`](../registry/README.md), and is served as a static site.
 
-1. A profile author runs `cratelier profile validate <path>` until it
-   passes, then `--digest` to get the content digest.
-2. They open a pull request against the registry repository adding a small
-   TOML file: reference, git URL, revision, path, digest.
-3. CI on that repository fetches the profile at that revision, validates it
-   the same way, recomputes the digest, and refuses the submission if
-   either fails.
-4. A generator turns accepted submissions into the JSON above.
+1. A profile author runs `cratelier profile validate <path> --digest`.
+2. They open a pull request adding
+   `registry/profiles/<owner>/<language>/<name>.toml`: reference, summary,
+   languages, and one `[[versions]]` block per published version, each
+   naming a repository, a full commit SHA, a path, and that digest.
+3. CI checks the submission is well formed, then clones the repository at
+   that exact commit, validates the profile, recomputes the digest, and
+   fails the pull request on any mismatch.
+4. On merge, `cratelier-registry build` regenerates `v1/index.json` and it
+   is deployed.
 
 Nothing is accepted on the publisher's word. Everything in the index is
 something CI reproduced.
+
+### Why the registry holds no code
+
+A published profile is *executed* on the machine that generates from it.
+The registry could have served profile contents directly — it would be one
+fewer moving part — but then compromising the registry would mean
+compromising every machine that generated a project afterwards, silently.
+
+Holding only metadata splits that: the registry says *where* a profile is
+and *what it must hash to*, and the client checks the second before running
+anything. A compromised index can point someone at a different repository —
+which they can see, in the output, before it runs — but it cannot change
+what a profile they have already pinned does. A compromised repository
+cannot change history under a pinned commit without the digest failing.
+
+### Immutability
+
+A published version is never edited or removed. Someone has pinned it, and
+changing what a pinned reference resolves to is precisely the failure this
+design exists to prevent. New versions are appended.
+
+### Generated, never edited
+
+`v1/index.json` is built from the submissions and is not committed. It is
+stamped with the commit's timestamp rather than the clock, so rebuilding
+the same commit produces the same bytes — otherwise every regeneration
+looks like a change and a real one becomes impossible to spot.

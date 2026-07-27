@@ -1,0 +1,24 @@
+[package]
+name = "cratelier-registry"
+description = "Builds the published-profile index that the cratelier registry serves."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Infrastructure for this repository's registry, not a library anyone
+# should depend on. The wire format it produces is public; this tool is
+# not.
+publish = false
+
+[[bin]]
+name = "cratelier-registry"
+path = "src/main.rs"
+
+[dependencies]
+cratelier-source.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+semver.workspace = true
+toml.workspace = true

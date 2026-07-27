@@ -4,6 +4,7 @@ members = [
     "crates/cratelier-core",
     "crates/cratelier-source",
     "crates/cratelier-cli",
+    "crates/cratelier-registry",
 ]
 
 [workspace.package]
@@ -22,4 +23,5 @@ cratelier-source = { path = "crates/cratelier-source", version = "0.1.0" }
 
 serde = { version = "1.0.228", features = ["derive"] }
 semver = { version = "1", features = ["serde"] }
+serde_json = "1"
 toml = "1.1.3"
