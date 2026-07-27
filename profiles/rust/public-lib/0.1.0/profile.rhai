@@ -31,15 +31,6 @@ all-features = true
     write_release_checklist(name);
 }
 
-/// A markdown code fence.
-fn fence() { "```" }
-
-/// A GitHub Actions expression, assembled rather than written literally —
-/// its `${` opener would otherwise be read as string interpolation.
-fn gha(expression) {
-    "${" + "{ " + expression + " }}"
-}
-
 /// The public API: documented, tested, and with its docs checked by CI.
 fn write_lib(name) {
     let ident = snake_ident(name);

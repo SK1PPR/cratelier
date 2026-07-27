@@ -15,20 +15,6 @@
 // (underscores, what you `import`). They are not interchangeable — that is
 // exactly what `snake_ident` exists for.
 
-/// A markdown code fence. Cheaper than doubling backticks everywhere.
-fn fence() { "```" }
-
-/// The value, or `fallback` when the variable was not supplied.
-fn default_to(value, fallback) {
-    if type_of(value) == "()" { fallback } else { value }
-}
-
-/// A GitHub Actions expression, assembled rather than written literally —
-/// its `${` opener would otherwise be read as string interpolation.
-fn gha(expression) {
-    "${" + "{ " + expression + " }}"
-}
-
 fn generate(vars) {
     let name = vars.project_name;
     let pkg = snake_ident(name);

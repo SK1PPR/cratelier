@@ -341,3 +341,80 @@ fn a_child_profile_cannot_escape_through_its_parent() {
     assert!(run_generate(&[parent, child], &vars(&[]), &mut sink).is_err());
     assert!(sink.is_empty());
 }
+
+#[test]
+fn the_prelude_is_in_scope_without_the_profile_defining_anything() {
+    let script = r#"
+        fn generate(vars) {
+            write_file("fence.md", fence());
+            write_file("ci.yml", gha("matrix.os"));
+            write_file("fallback.txt", default_to(vars.absent, "fallback"));
+            write_file("set.txt", if is_set(vars.present) { "yes" } else { "no" });
+        }
+    "#;
+
+    let mut sink = InMemorySink::new();
+    run_generate(
+        &[Bundle::new(script)],
+        &vars(&[("present", "here")]),
+        &mut sink,
+    )
+    .unwrap();
+
+    assert_eq!(sink.contents(Path::new("fence.md")), Some("```"));
+    assert_eq!(sink.contents(Path::new("ci.yml")), Some("${{ matrix.os }}"));
+    assert_eq!(sink.contents(Path::new("fallback.txt")), Some("fallback"));
+    assert_eq!(sink.contents(Path::new("set.txt")), Some("yes"));
+}
+
+#[test]
+fn a_profile_can_override_a_prelude_helper() {
+    let script = r#"
+        fn fence() { "~~~" }
+        fn generate(vars) { write_file("fence.md", fence()); }
+    "#;
+
+    let mut sink = InMemorySink::new();
+    run_generate(&[Bundle::new(script)], &vars(&[]), &mut sink).unwrap();
+
+    assert_eq!(sink.contents(Path::new("fence.md")), Some("~~~"));
+}
+
+#[test]
+fn a_compile_error_reports_the_line_the_profile_actually_has() {
+    // The prelude is merged, not prepended, precisely so this holds. If it
+    // were prepended, every reported line would be off by the prelude's
+    // length and an author would debug the wrong one.
+    let script = "fn generate(vars) {\n    this is not valid rhai\n}";
+
+    let mut sink = InMemorySink::new();
+    let err = run_generate(&[Bundle::new(script)], &vars(&[]), &mut sink).unwrap_err();
+
+    let message = err.to_string();
+    assert!(
+        message.contains("line 2"),
+        "expected the error to name line 2, got: {message}"
+    );
+}
+
+#[test]
+fn the_prelude_reaches_every_level_of_a_chain() {
+    let parent = Bundle::new(r#"fn generate(vars) { write_file("parent.md", fence()); }"#);
+    let child = Bundle::new(
+        r#"
+        fn generate(vars) {
+            call_parent(vars);
+            write_file("child.yml", gha("github.sha"));
+        }
+    "#,
+    );
+
+    let mut sink = InMemorySink::new();
+    run_generate(&[parent, child], &vars(&[]), &mut sink).unwrap();
+
+    assert_eq!(sink.contents(Path::new("parent.md")), Some("```"));
+    assert_eq!(
+        sink.contents(Path::new("child.yml")),
+        Some("${{ github.sha }}")
+    );
+}

@@ -14,14 +14,6 @@
 // Rhai note: backtick strings interpolate `${...}` but do not process
 // escapes, so newlines are literal and a literal backtick is written twice.
 
-/// A markdown code fence. Cheaper than doubling backticks everywhere.
-fn fence() { "```" }
-
-/// The value, or `fallback` when the variable was not supplied.
-fn default_to(value, fallback) {
-    if type_of(value) == "()" { fallback } else { value }
-}
-
 fn generate(vars) {
     let name = vars.project_name;
     // edition and msrv are declared variables with defaults, so they are

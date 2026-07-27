@@ -16,9 +16,6 @@ fn generate(vars) {
     write_runbook(name);
 }
 
-/// A markdown code fence.
-fn fence() { "```" }
-
 /// The service's entry point: configuration, the tick loop, and its tests.
 fn write_main(name) {
     let env_prefix = snake_ident(name).to_upper();

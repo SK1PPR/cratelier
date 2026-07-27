@@ -69,6 +69,9 @@ const MAX_OPERATIONS: u64 = 10_000_000;
 const MAX_CALL_LEVELS: usize = 64;
 const MAX_STRING_SIZE: usize = 4 * 1024 * 1024;
 
+/// Helpers in scope for every profile script. See `prelude.rhai`.
+const PRELUDE: &str = include_str!("prelude.rhai");
+
 /// Templates are long concatenation chains, so the default nesting limits
 /// (64 at statement level, 32 inside a function) are far too tight here.
 const MAX_EXPR_DEPTH: usize = 512;
@@ -156,13 +159,24 @@ pub fn run_hook(
     // Host functions play no part in compilation, so one plain engine can
     // compile every level; the per-level engines below add the functions.
     let compiler = base_engine();
+
+    // The prelude is compiled separately and merged, rather than prepended
+    // to the source. Prepending would shift every line number in a compile
+    // error, and a profile author debugging the wrong line is worse than
+    // the duplication the prelude removes.
+    let prelude = compiler.compile(PRELUDE).map_err(|e| {
+        EngineError::Compile(format!("the cratelier prelude failed to compile: {e}"))
+    })?;
+
     let mut asts = Vec::with_capacity(chain.len());
     for bundle in chain {
-        asts.push(
-            compiler
-                .compile(&bundle.script)
-                .map_err(|e| EngineError::Compile(e.to_string()))?,
-        );
+        let ast = compiler
+            .compile(&bundle.script)
+            .map_err(|e| EngineError::Compile(e.to_string()))?;
+
+        // Merge order matters: the script comes second, so a profile that
+        // defines its own `fence` keeps it.
+        asts.push(prelude.merge(&ast));
     }
     let asts = Rc::new(asts);
 

@@ -25,9 +25,6 @@ alloc = []
     write_no_std_workflow(target);
 }
 
-/// A markdown code fence.
-fn fence() { "```" }
-
 /// The crate root: `no_std` by default, with std and alloc layered on top
 /// as features rather than assumed.
 fn write_lib(name) {
