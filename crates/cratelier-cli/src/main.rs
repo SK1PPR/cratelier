@@ -33,7 +33,7 @@ enum Command {
     /// Check a generated project still has everything its profile requires.
     Verify(commands::verify::Args),
 
-    /// Report on a project's toolchain and its generated state.
+    /// Report on a generated project: its profile, chain, and files.
     Doctor(commands::doctor::Args),
 
     /// Show how a project has diverged from the template it came from.
