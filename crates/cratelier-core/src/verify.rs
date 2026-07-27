@@ -155,13 +155,6 @@ mod tests {
         }
     }
 
-    fn with_default(kind: FieldType, required: bool, default: &str) -> VariableSpec {
-        VariableSpec {
-            default: Some(default.to_string()),
-            ..spec(kind, required)
-        }
-    }
-
     fn values(pairs: &[(&str, &str)]) -> Vars {
         pairs
             .iter()
