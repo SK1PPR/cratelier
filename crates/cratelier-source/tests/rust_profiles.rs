@@ -10,24 +10,24 @@ use cratelier_core::{
     verify::apply_defaults,
 };
 
-const BASE_SCRIPT: &str = include_str!("../../../profiles/rust/base/0.1.0/profile.rhai");
-const BASE_MANIFEST: &str = include_str!("../../../profiles/rust/base/0.1.0/profile.toml");
+const BASE_SCRIPT: &str = include_str!("../profiles/rust/base/0.1.0/profile.rhai");
+const BASE_MANIFEST: &str = include_str!("../profiles/rust/base/0.1.0/profile.toml");
 
 const CLI: (&str, &str) = (
-    include_str!("../../../profiles/rust/cli/0.1.0/profile.toml"),
-    include_str!("../../../profiles/rust/cli/0.1.0/profile.rhai"),
+    include_str!("../profiles/rust/cli/0.1.0/profile.toml"),
+    include_str!("../profiles/rust/cli/0.1.0/profile.rhai"),
 );
 const DAEMON: (&str, &str) = (
-    include_str!("../../../profiles/rust/daemon/0.1.0/profile.toml"),
-    include_str!("../../../profiles/rust/daemon/0.1.0/profile.rhai"),
+    include_str!("../profiles/rust/daemon/0.1.0/profile.toml"),
+    include_str!("../profiles/rust/daemon/0.1.0/profile.rhai"),
 );
 const PUBLIC_LIB: (&str, &str) = (
-    include_str!("../../../profiles/rust/public-lib/0.1.0/profile.toml"),
-    include_str!("../../../profiles/rust/public-lib/0.1.0/profile.rhai"),
+    include_str!("../profiles/rust/public-lib/0.1.0/profile.toml"),
+    include_str!("../profiles/rust/public-lib/0.1.0/profile.rhai"),
 );
 const NO_STD_LIB: (&str, &str) = (
-    include_str!("../../../profiles/rust/no-std-lib/0.1.0/profile.toml"),
-    include_str!("../../../profiles/rust/no-std-lib/0.1.0/profile.rhai"),
+    include_str!("../profiles/rust/no-std-lib/0.1.0/profile.toml"),
+    include_str!("../profiles/rust/no-std-lib/0.1.0/profile.rhai"),
 );
 
 const ALL: [(&str, (&str, &str)); 4] = [

@@ -1,14 +1,30 @@
 [package]
 name = "cratelier-source"
-version = "0.1.0"
+description = "Profile resolution for cratelier: the built-in profiles, and the registry that publishes others."
+readme = "README.md"
+keywords = ["scaffolding", "template", "codegen", "generator", "registry"]
+categories = ["development-tools", "template-engine"]
+version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Template source resolution: embedded, local, and remote (git) profiles with caching and checksum verification."
+homepage.workspace = true
+authors.workspace = true
+
+# The profiles are compiled into the binary, so they have to be in the
+# package. Everything else here is source.
+# The tests are included deliberately: they are the proof that the
+# embedded profiles generate what they promise, and someone auditing the
+# published crate should be able to run them.
+include = ["src/**/*", "profiles/**/*", "tests/**/*", "README.md", "LICENSE-*"]
 
 [dependencies]
-cratelier-core = { path = "../cratelier-core" }
+cratelier-core.workspace = true
+serde.workspace = true
+semver.workspace = true
 include_dir = "0.7"
-semver = "1"
-serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[dev-dependencies]
+toml.workspace = true

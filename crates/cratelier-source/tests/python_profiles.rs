@@ -14,16 +14,16 @@ use cratelier_core::{
     verify::apply_defaults,
 };
 
-const BASE_SCRIPT: &str = include_str!("../../../profiles/python/base/0.1.0/profile.rhai");
-const BASE_MANIFEST: &str = include_str!("../../../profiles/python/base/0.1.0/profile.toml");
+const BASE_SCRIPT: &str = include_str!("../profiles/python/base/0.1.0/profile.rhai");
+const BASE_MANIFEST: &str = include_str!("../profiles/python/base/0.1.0/profile.toml");
 
 const LIB: (&str, &str) = (
-    include_str!("../../../profiles/python/lib/0.1.0/profile.toml"),
-    include_str!("../../../profiles/python/lib/0.1.0/profile.rhai"),
+    include_str!("../profiles/python/lib/0.1.0/profile.toml"),
+    include_str!("../profiles/python/lib/0.1.0/profile.rhai"),
 );
 const CLI: (&str, &str) = (
-    include_str!("../../../profiles/python/cli/0.1.0/profile.toml"),
-    include_str!("../../../profiles/python/cli/0.1.0/profile.rhai"),
+    include_str!("../profiles/python/cli/0.1.0/profile.toml"),
+    include_str!("../profiles/python/cli/0.1.0/profile.rhai"),
 );
 
 const ALL: [(&str, (&str, &str)); 2] = [("lib", LIB), ("cli", CLI)];

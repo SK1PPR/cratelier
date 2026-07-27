@@ -7,6 +7,19 @@ members = [
 ]
 
 [workspace.package]
+version = "0.1.0"
 edition = "2024"
+# Let-chains, used across the workspace, stabilised here.
+rust-version = "1.88"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/SK1PPR/cratelier"
+homepage = "https://github.com/SK1PPR/cratelier"
+authors = ["Khushal Agrawal"]
+
+[workspace.dependencies]
+cratelier-core = { path = "crates/cratelier-core", version = "0.1.0" }
+cratelier-source = { path = "crates/cratelier-source", version = "0.1.0" }
+
+serde = { version = "1.0.228", features = ["derive"] }
+semver = { version = "1", features = ["serde"] }
+toml = "1.1.3"

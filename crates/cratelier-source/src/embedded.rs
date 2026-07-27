@@ -15,8 +15,13 @@ use include_dir::{Dir, include_dir};
 
 use crate::{Reference, ResolveError, Resolved};
 
-/// The `profiles/` directory at the repository root.
-static PROFILES: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../../profiles");
+/// The `profiles/` directory, embedded at build time.
+///
+/// It lives inside this crate rather than at the repository root because a
+/// published crate can only include files beneath its own manifest — a
+/// path that escapes it builds here and fails for everyone who installs
+/// it from crates.io.
+static PROFILES: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/profiles");
 
 /// How deep an `extends` chain may go before it is treated as a mistake.
 const MAX_CHAIN_DEPTH: usize = 16;

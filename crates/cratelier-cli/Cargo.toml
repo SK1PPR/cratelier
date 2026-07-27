@@ -1,16 +1,22 @@
 [package]
 name = "cratelier"
-version = "0.1.0"
+description = "Generate and verify opinionated, scriptable repository baselines."
+readme = "README.md"
+keywords = ["scaffolding", "template", "boilerplate", "generator", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Generate and verify opinionated, scriptable repository baselines."
+homepage.workspace = true
+authors.workspace = true
 
 [[bin]]
 name = "cratelier"
 path = "src/main.rs"
 
 [dependencies]
-cratelier-core = { path = "../cratelier-core" }
-cratelier-source = { path = "../cratelier-source" }
+cratelier-core.workspace = true
+cratelier-source.workspace = true
 clap = { version = "4", features = ["derive"] }

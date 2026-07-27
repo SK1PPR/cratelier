@@ -14,9 +14,9 @@ use cratelier_core::{
     verify::apply_defaults,
 };
 
-const BASE_SCRIPT: &str = include_str!("../../../profiles/rust/base/0.1.0/profile.rhai");
-const MANIFEST: &str = include_str!("../../../profiles/rust/cli/0.1.0/profile.toml");
-const SCRIPT: &str = include_str!("../../../profiles/rust/cli/0.1.0/profile.rhai");
+const BASE_SCRIPT: &str = include_str!("../profiles/rust/base/0.1.0/profile.rhai");
+const MANIFEST: &str = include_str!("../profiles/rust/cli/0.1.0/profile.toml");
+const SCRIPT: &str = include_str!("../profiles/rust/cli/0.1.0/profile.rhai");
 use cratelier_core::stdlib;
 
 fn chain() -> [Bundle; 2] {
